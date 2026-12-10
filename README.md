@@ -13,6 +13,16 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 
 ## Fonctionnalités
 
+### 🛡️ Stockage fiable et récupération (v8)
+
+- **Double stockage** : IndexedDB (données complètes, images incluses) + miroir localStorage (léger) — fini les pertes par manque d'espace
+- **Fin des suppressions destructrices** : en cas de stockage plein, rien n'est effacé — avertissement à l'utilisateur et invitation à exporter
+- **Sauvegarde débouncée** : écriture groupée ~0,5 s après les modifications, plus d'écritures inutiles à chaque geste
+- **Récupération automatique** : après une fermeture inattendue (crash, coupure), la session non enregistrée est retrouvée et proposée à la restauration au démarrage
+- **Sauvegarde de secours exportable** : menu Fichier → « Sauvegarde complète (tous les projets)… » exporte tous vos projets + versions + document courant en un JSON
+- **Effacement ciblé** : « Effacer les données » ne supprime que les clés de Diapos, jamais celles des autres sites, avec confirmation explicite
+- **Historique étendu** : 100 niveaux d'annulation, toutes les actions passent par l'historique (Ctrl+Z / Ctrl+Y)
+
 ### 🗂️ Barre de menus complète (v7)
 
 - **12 menus déroulants** façon logiciel professionnel : Fichier, Modifier, Affichage, Insérer, Texte, Éléments, Position, Animations, Présentation, Partager, Exporter, Paramètres

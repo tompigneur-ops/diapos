@@ -355,25 +355,7 @@ function findElement(id) {
 }
 
 function saveDoc() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
-  } catch (err) {
-    toast("Impossible d'enregistrer localement (espace insuffisant).");
-  }
-}
-
-function loadDoc() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.slides) && parsed.slides.length > 0) {
-      return parsed;
-    }
-  } catch (err) {
-    return null;
-  }
-  return null;
+  scheduleFlush(500);
 }
 
 function snapshot() {
@@ -384,12 +366,13 @@ function commit() {
   history = history.slice(0, historyIndex + 1);
   history.push(snapshot());
   historyIndex = history.length - 1;
-  if (history.length > 60) {
+  if (history.length > 100) {
     history.shift();
     historyIndex -= 1;
   }
   saveDoc();
   persistProject();
+  scheduleRecovery();
   updateUndoButtons();
 }
 
@@ -2533,29 +2516,223 @@ function presentFromStart() {
 }
 
 function wipeAllData() {
-  if (!window.confirm('Effacer toutes les présentations et réglages enregistrés dans ce navigateur ?')) return;
-  try { localStorage.clear(); } catch {}
+  if (!window.confirm('Effacer toutes les données de Diapos dans ce navigateur (présentations, versions, réglages) ?\n\nSeules les données de cette application sont supprimées. Cette action est définitive : pensez à exporter une sauvegarde avant de continuer.')) return;
+  storageWiped = true;
+  APP_LS_KEYS.forEach((key) => { try { localStorage.removeItem(key); } catch (err) {} });
+  idbWipe();
+  projectsCache = [];
   location.reload();
 }
 
-const PROJECTS_KEY = 'diapos-projects-v1';
+/* ===== V8 — stockage fiable : IndexedDB + miroir localStorage ===== */
+
+const APP_LS_KEYS = ['diapos-doc-v1', 'diapos-projects-v1', 'diapos-ai-key', 'diapos-welcomed', 'diapos-recovery', 'diapos-clean-exit'];
+let projectsCache = [];
+let storageDirty = false;
+let storageWiped = false;
+let flushTimer = null;
+let recoveryTimer = null;
+let storageWarnAt = 0;
+let pressureCheckedAt = 0;
+
+function idbOpen() {
+  if (!window.indexedDB) return Promise.reject(new Error('idb-indisponible'));
+  if (!idbOpen.promise) {
+    idbOpen.promise = new Promise((resolve, reject) => {
+      const request = indexedDB.open('diapos-db-v1', 1);
+      request.onupgradeneeded = () => { request.result.createObjectStore('kv'); };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('idb-erreur'));
+    });
+  }
+  return idbOpen.promise;
+}
+
+function idbGet(key) {
+  return idbOpen().then((db) => new Promise((resolve, reject) => {
+    const request = db.transaction('kv', 'readonly').objectStore('kv').get(key);
+    request.onsuccess = () => resolve(request.result === undefined ? null : request.result);
+    request.onerror = () => reject(request.error);
+  })).catch(() => null);
+}
+
+function idbSet(key, value) {
+  return idbOpen().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  })).catch(() => null);
+}
+
+function idbDel(key) {
+  return idbOpen().then((db) => new Promise((resolve) => {
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  })).catch(() => null);
+}
+
+function idbWipe() {
+  return idbOpen().then((db) => new Promise((resolve) => {
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  })).catch(() => null);
+}
+
+function lsSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (err) {
+    warnStorage();
+    return false;
+  }
+}
+
+function warnStorage() {
+  const now = Date.now();
+  if (now - storageWarnAt < 60000) return;
+  storageWarnAt = now;
+  toast('Espace de stockage insuffisant : les dernières modifications risquent de ne pas être conservées. Exportez une sauvegarde (menu Fichier).', 6000);
+}
+
+function checkStoragePressure() {
+  const now = Date.now();
+  if (now - pressureCheckedAt < 120000 || !navigator.storage || !navigator.storage.estimate) return;
+  pressureCheckedAt = now;
+  navigator.storage.estimate().then((est) => {
+    if (est && est.quota && est.usage / est.quota > 0.9 && Date.now() - storageWarnAt > 60000) {
+      storageWarnAt = Date.now();
+      toast('Attention : le stockage du navigateur est presque plein. Exportez une sauvegarde et supprimez les anciennes présentations.', 6000);
+    }
+  }).catch(() => {});
+}
+
+function lightProject(project) {
+  return { id: project.id, title: project.title, created: project.created, updated: project.updated, slides: project.slides, favorite: !!project.favorite, folder: project.folder || '', overflow: true };
+}
+
+function scheduleFlush(delay) {
+  if (storageWiped) return;
+  storageDirty = true;
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => { flushTimer = null; flushNow(); }, delay || 500);
+}
+
+function flushNow() {
+  if (storageWiped || !storageDirty || !doc) return false;
+  storageDirty = false;
+  const stamp = Date.now();
+  const okDoc = lsSet('diapos-doc-v1', JSON.stringify({ at: stamp, doc }));
+  const okIndex = lsSet('diapos-projects-v1', JSON.stringify({ at: stamp, index: projectsCache.map(lightProject) }));
+  idbSet('doc', { at: stamp, doc: JSON.parse(JSON.stringify(doc)) });
+  idbSet('projects', { at: stamp, list: JSON.parse(JSON.stringify(projectsCache)) });
+  idbSet('recovery', { at: stamp, doc: JSON.parse(JSON.stringify(doc)) });
+  checkStoragePressure();
+  return okDoc && okIndex;
+}
+
+function scheduleRecovery() {
+  if (storageWiped || !doc) return;
+  clearTimeout(recoveryTimer);
+  recoveryTimer = setTimeout(() => {
+    if (storageWiped || !doc) return;
+    idbSet('recovery', { at: Date.now(), doc: JSON.parse(JSON.stringify(doc)) });
+  }, 200);
+}
+
+function exportBackup() {
+  const payload = JSON.stringify({ app: 'diapos-backup', version: 1, exported: new Date().toISOString(), projects: projectsCache, currentDoc: doc }, null, 2);
+  const blob = new Blob([payload], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'diapos-sauvegarde-' + new Date().toISOString().slice(0, 10) + '.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+  toast('Sauvegarde complète exportée.');
+}
+
+function parseDocPayload(raw) {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.doc && parsed.at) return parsed;
+    if (parsed && Array.isArray(parsed.slides) && parsed.slides.length) return { at: 0, doc: parsed };
+  } catch (err) {}
+  return null;
+}
+
+function parseProjectsPayload(raw) {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return { at: 0, list: parsed };
+    if (parsed && Array.isArray(parsed.index)) return { at: parsed.at || 0, list: parsed.index };
+  } catch (err) {}
+  return null;
+}
+
+function normalizeProject(project) {
+  if (!project || !project.id) return null;
+  return {
+    id: project.id,
+    title: project.title || 'Sans titre',
+    created: project.created || 0,
+    updated: project.updated || 0,
+    slides: project.slides || (project.doc ? project.doc.slides.length : 0),
+    favorite: !!project.favorite,
+    folder: project.folder || '',
+    doc: project.doc || null,
+    versions: Array.isArray(project.versions) ? project.versions : [],
+  };
+}
+
+async function loadStorage() {
+  projectsCache = [];
+  doc = null;
+  let lsHasData = false;
+  APP_LS_KEYS.forEach((key) => { try { if (localStorage.getItem(key) !== null) lsHasData = true; } catch (err) {} });
+  const idbDoc = await idbGet('doc');
+  const idbProjects = await idbGet('projects');
+  if (!lsHasData && !idbProjects && !idbDoc) return;
+  if (!lsHasData && (idbProjects || idbDoc)) { idbWipe(); return; }
+  const lsDoc = parseDocPayload((() => { try { return localStorage.getItem('diapos-doc-v1'); } catch (err) { return null; } })());
+  const lsProjects = parseProjectsPayload((() => { try { return localStorage.getItem('diapos-projects-v1'); } catch (err) { return null; } })());
+  const bestDoc = (!lsDoc || (idbDoc && idbDoc.doc && idbDoc.at > lsDoc.at)) ? idbDoc : lsDoc;
+  const bestProjects = (!lsProjects || (idbProjects && idbProjects.list && idbProjects.at > lsProjects.at)) ? idbProjects : lsProjects;
+  if (bestDoc && bestDoc.doc && Array.isArray(bestDoc.doc.slides) && bestDoc.doc.slides.length) doc = bestDoc.doc;
+  if (bestProjects && Array.isArray(bestProjects.list)) projectsCache = bestProjects.list.map(normalizeProject).filter(Boolean);
+  let recovery = null;
+  try { const raw = localStorage.getItem('diapos-recovery'); if (raw) recovery = JSON.parse(raw); } catch (err) {}
+  if (!recovery) recovery = await idbGet('recovery');
+  try { localStorage.removeItem('diapos-recovery'); } catch (err) {}
+  idbDel('recovery');
+  if (recovery && recovery.doc && doc && recovery.at > bestDoc.at + 500) {
+    try {
+      if (JSON.stringify(recovery.doc) !== JSON.stringify(doc) && window.confirm('Une session précédente n’a pas été enregistrée complètement. Restaurer la dernière session retrouvée ?')) {
+        doc = recovery.doc;
+        toast('Session précédente restaurée.');
+      }
+    } catch (err) {}
+  }
+}
+
 let projectsSearch = '';
 let projectsSort = 'updated';
 let projectsFolder = 'all';
 let projectsMode = 'list';
 
 function loadProjects() {
-  try { return JSON.parse(localStorage.getItem(PROJECTS_KEY)) || []; } catch { return []; }
+  return projectsCache;
 }
 
 function saveProjects(list) {
-  try {
-    localStorage.setItem(PROJECTS_KEY, JSON.stringify(list));
-  } catch {
-    try {
-      localStorage.setItem(PROJECTS_KEY, JSON.stringify(list.map((p) => Object.assign({}, p, { versions: (p.versions || []).slice(-1), doc: p.id === (doc && doc.projectId) ? p.doc : null }))));
-    } catch {}
-  }
+  projectsCache = list;
+  scheduleFlush(500);
 }
 
 function persistProject(force) {
@@ -2580,6 +2757,7 @@ function persistProject(force) {
     if (project.versions.length > 8) project.versions = project.versions.slice(-8);
   }
   saveProjects(list);
+  if (force) scheduleFlush(0);
 }
 
 function openProjectById(id) {
@@ -2868,6 +3046,7 @@ const MENUS = [
     { sep: true },
     { label: 'Importer un .json…', action: () => $('#file-import').click() },
     { label: 'Exporter un .json…', action: exportJson },
+    { label: 'Sauvegarde complète (tous les projets)…', action: exportBackup },
   ] },
   { label: 'Modifier', items: [
     { label: 'Annuler', shortcut: 'Ctrl+Z', action: undo, disabled: () => historyIndex <= 0 },
@@ -3252,8 +3431,9 @@ function bindEvents() {
   });
 }
 
-function init() {
-  doc = loadDoc() || defaultDoc();
+async function init() {
+  await loadStorage();
+  if (!doc) doc = defaultDoc();
   if (!doc.projectId) doc.projectId = uid();
   history = [snapshot()];
   historyIndex = 0;
@@ -3262,5 +3442,12 @@ function init() {
   persistProject();
   showWelcome(false);
 }
+
+window.addEventListener('beforeunload', () => {
+  flushNow();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushNow();
+});
 
 init();

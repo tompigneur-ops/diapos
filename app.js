@@ -370,6 +370,13 @@ function commit() {
     history.shift();
     historyIndex -= 1;
   }
+  let historyBytes = 0;
+  for (const snap of history) historyBytes += snap.length;
+  while (historyBytes > 6000000 && history.length > 2) {
+    historyBytes -= history[0].length;
+    history.shift();
+    historyIndex -= 1;
+  }
   saveDoc();
   persistProject();
   scheduleRecovery();
@@ -1901,26 +1908,26 @@ function loadPack(pack) {
   history = [snapshot()];
   historyIndex = 0;
   commit();
-  renderAll();
-  dismissWelcome();
+  openEditorView();
   toast('Modèle « ' + pack.name + ' » chargé — personnalisez tout !');
 }
 
-let welcomeCategory = 'Tous';
+let homeCategory = 'Tous';
 
-function renderWelcomeCats() {
-  const holder = $('#w-cats');
+function renderHomeCats(holderId, category) {
+  const holder = $('#' + holderId);
   if (!holder) return;
   holder.innerHTML = '';
-  ['Tous', ...new Set(PACKS.map((pack) => pack.category))].forEach((category) => {
+  ['Tous', ...new Set(PACKS.map((pack) => pack.category))].forEach((cat) => {
     const chip = document.createElement('button');
-    chip.className = 'wcat' + (category === welcomeCategory ? ' active' : '');
+    chip.className = 'wcat' + (cat === category ? ' active' : '');
     chip.type = 'button';
-    chip.textContent = category;
+    chip.textContent = cat;
     chip.addEventListener('click', () => {
-      welcomeCategory = category;
-      renderWelcomeCats();
-      renderWelcomeGallery();
+      homeCategory = cat;
+      renderHomeCats(holderId, cat);
+      if (holderId === 'home-cats') renderHomeGallery();
+      else renderHomeTplGallery();
     });
     holder.appendChild(chip);
   });
@@ -1955,13 +1962,13 @@ function packCard(pack) {
   return card;
 }
 
-function renderWelcomeGallery() {
-  const gallery = $('#w-gallery');
+function renderHomeGallery() {
+  const gallery = $('#home-gallery');
   if (!gallery) return;
-  const query = ($('#w-search').value || '').trim().toLowerCase();
+  const query = ($('#home-search').value || '').trim().toLowerCase();
   gallery.innerHTML = '';
   PACKS.forEach((pack) => {
-    if (welcomeCategory !== 'Tous' && pack.category !== welcomeCategory) return;
+    if (homeCategory !== 'Tous' && pack.category !== homeCategory) return;
     if (query && !(pack.name + ' ' + pack.description + ' ' + pack.category).toLowerCase().includes(query)) return;
     gallery.appendChild(packCard(pack));
   });
@@ -1971,28 +1978,249 @@ function renderWelcomeGallery() {
     empty.textContent = 'Aucun modèle ne correspond à cette recherche.';
     gallery.appendChild(empty);
   }
-  gallery.querySelectorAll('.pack-preview').forEach((previewEl) => {
+  scalePreviews(gallery);
+}
+
+function renderHomeTplGallery() {
+  const gallery = $('#home-tpl-gallery');
+  if (!gallery) return;
+  gallery.innerHTML = '';
+  PACKS.forEach((pack) => {
+    if (homeCategory !== 'Tous' && pack.category !== homeCategory) return;
+    gallery.appendChild(packCard(pack));
+  });
+  scalePreviews(gallery);
+}
+
+function scalePreviews(scope) {
+  scope.querySelectorAll('.pack-preview').forEach((previewEl) => {
     const inner = previewEl.querySelector('.thumb-inner');
     const scale = (previewEl.clientWidth || 380) / SLIDE_W;
     inner.style.transform = 'scale(' + scale + ')';
     inner.style.left = Math.max(0, (previewEl.clientWidth - SLIDE_W * scale) / 2) + 'px';
     inner.style.top = Math.max(0, (previewEl.clientHeight - SLIDE_H * scale) / 2) + 'px';
   });
+  scope.querySelectorAll('.project-thumb').forEach((thumbEl) => {
+    const inner = thumbEl.querySelector('.thumb-inner');
+    if (!inner) return;
+    const scale = (thumbEl.clientWidth || 240) / SLIDE_W;
+    inner.style.transform = 'scale(' + scale + ')';
+    inner.style.left = Math.max(0, (thumbEl.clientWidth - SLIDE_W * scale) / 2) + 'px';
+    inner.style.top = Math.max(0, (thumbEl.clientHeight - SLIDE_H * scale) / 2) + 'px';
+  });
 }
 
-function showWelcome(force) {
-  let seen = false;
-  try { seen = localStorage.getItem('diapos-welcomed') === '1'; } catch {}
-  if (force || !seen) {
-    $('#welcome-overlay').hidden = false;
-    renderWelcomeCats();
-    renderWelcomeGallery();
+function goHome(section) {
+  closeMenu();
+  hideContextMenu();
+  document.body.dataset.view = 'home';
+  $('#editor-view').hidden = true;
+  $('#home-view').hidden = false;
+  document.querySelectorAll('#home-nav .nav-item').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.home === section);
+  });
+  document.querySelectorAll('[data-home-section]').forEach((sec) => {
+    sec.hidden = sec.dataset.homeSection !== section;
+  });
+  renderHomeSection(section);
+}
+
+function openEditorView() {
+  document.body.dataset.view = 'editor';
+  $('#home-view').hidden = true;
+  $('#editor-view').hidden = false;
+  closeMenu();
+  renderAll();
+}
+
+function startBlankDoc() {
+  doc = defaultDoc();
+  doc.projectId = uid();
+  $('#doc-title').value = doc.title;
+  current = 0;
+  selectedId = null;
+  selectionIds = [];
+  editingTextId = null;
+  history = [snapshot()];
+  historyIndex = 0;
+  commit();
+  openEditorView();
+}
+
+function refreshHome() {
+  if (document.body.dataset.view !== 'home') return;
+  const section = document.querySelector('[data-home-section]:not([hidden])');
+  renderHomeSection(section ? section.dataset.homeSection : 'acc');
+}
+
+function renderHomeSection(section) {
+  if (section === 'acc') {
+    renderHomeRecents();
+    renderHomeCats('home-cats', homeCategory);
+    renderHomeGallery();
+  } else if (section === 'proj') {
+    renderHomeProjects();
+  } else if (section === 'tpl') {
+    renderHomeCats('home-tpl-cats', homeCategory);
+    renderHomeTplGallery();
+  } else if (section === 'fav') {
+    renderHomeFavs();
+  } else if (section === 'trash') {
+    renderHomeTrash();
   }
 }
 
-function dismissWelcome() {
-  try { localStorage.setItem('diapos-welcomed', '1'); } catch {}
-  $('#welcome-overlay').hidden = true;
+function renderHomeRecents() {
+  const grid = $('#home-recents');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const recents = projectsCache.filter((p) => p.doc && !p.deleted)
+    .sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 6);
+  recents.forEach((project) => grid.appendChild(projectCard(project)));
+  if (!recents.length) {
+    $('#recent-title').textContent = 'Commencer';
+    const blank = document.createElement('button');
+    blank.className = 'pack-card';
+    blank.style.minHeight = '150px';
+    blank.innerHTML = '<b style="display:block;padding:26px 14px;text-align:center">＋ Partir d’une page blanche</b>';
+    blank.addEventListener('click', () => startBlankDoc());
+    grid.appendChild(blank);
+  } else {
+    $('#recent-title').textContent = 'Reprendre';
+  }
+  requestAnimationFrame(() => scalePreviews(grid));
+}
+
+function renderHomeProjects() {
+  const grid = $('#home-projects');
+  const folderSelect = $('#home-proj-folder');
+  if (!grid) return;
+  let projects = projectsCache.filter((p) => p.doc && !p.deleted);
+  const folders = Array.from(new Set(projects.map((p) => p.folder).filter(Boolean)));
+  folderSelect.innerHTML = '';
+  [['all', 'Tous les dossiers'], ['none', 'Sans dossier']].concat(folders.map((f) => [f, '📁 ' + f])).forEach(([value, label]) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    if (value === projectsFolder) option.selected = true;
+    folderSelect.appendChild(option);
+  });
+  if (projectsSearch) {
+    const q = projectsSearch.toLowerCase();
+    projects = projects.filter((p) => (p.title || '').toLowerCase().includes(q));
+  }
+  if (projectsFolder === 'none') projects = projects.filter((p) => !p.folder);
+  else if (projectsFolder !== 'all') projects = projects.filter((p) => p.folder === projectsFolder);
+  if (projectsSort === 'name') projects.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'fr'));
+  else if (projectsSort === 'created') projects.sort((a, b) => (b.created || 0) - (a.created || 0));
+  else projects.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (b.updated || 0) - (a.updated || 0));
+  grid.innerHTML = '';
+  const newCard = document.createElement('button');
+  newCard.className = 'project-card new';
+  newCard.innerHTML = '<b>+ Nouvelle présentation</b><span>Partir d’une page blanche</span>';
+  newCard.addEventListener('click', () => startBlankDoc());
+  grid.appendChild(newCard);
+  projects.forEach((project) => grid.appendChild(projectCard(project)));
+  if (!projects.length) {
+    const empty = document.createElement('p');
+    empty.className = 'projects-subtitle';
+    empty.textContent = projectsSearch ? 'Aucune présentation ne correspond.' : 'Créez votre première présentation !';
+    grid.appendChild(empty);
+  }
+  requestAnimationFrame(() => scalePreviews(grid));
+}
+
+function renderHomeFavs() {
+  const grid = $('#home-favs');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const favs = projectsCache.filter((p) => p.doc && !p.deleted && p.favorite)
+    .sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  favs.forEach((project) => grid.appendChild(projectCard(project)));
+  if (!favs.length) {
+    const empty = document.createElement('p');
+    empty.className = 'home-empty';
+    empty.textContent = 'Aucun favori pour le moment. Cliquez sur ★ sur une présentation pour l’épingler ici.';
+    grid.appendChild(empty);
+  }
+  requestAnimationFrame(() => scalePreviews(grid));
+}
+
+function renderHomeTrash() {
+  const grid = $('#home-trash');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const trashed = projectsCache.filter((p) => p.deleted)
+    .sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+  trashed.forEach((project) => {
+    const card = document.createElement('div');
+    card.className = 'project-card';
+    const thumb = document.createElement('div');
+    thumb.className = 'project-thumb';
+    const inner = document.createElement('div');
+    inner.className = 'thumb-inner';
+    try { renderSlideInto(inner, project.doc.slides[0], false); } catch {}
+    thumb.appendChild(inner);
+    const meta = document.createElement('div');
+    meta.className = 'project-meta';
+    const title = document.createElement('b');
+    title.textContent = project.title || 'Sans titre';
+    const info = document.createElement('span');
+    info.textContent = 'Supprimée ' + fmtDate(project.deletedAt || Date.now());
+    meta.appendChild(title);
+    meta.appendChild(info);
+    const actions = document.createElement('div');
+    actions.className = 'project-actions';
+    const restore = document.createElement('button');
+    restore.textContent = 'Restaurer';
+    restore.addEventListener('click', () => restoreProjectById(project.id));
+    actions.appendChild(restore);
+    const purge = document.createElement('button');
+    purge.className = 'danger';
+    purge.textContent = 'Supprimer définitivement';
+    purge.addEventListener('click', () => purgeProjectById(project.id));
+    actions.appendChild(purge);
+    meta.appendChild(actions);
+    card.appendChild(thumb);
+    card.appendChild(meta);
+    grid.appendChild(card);
+  });
+  if (!trashed.length) {
+    const empty = document.createElement('p');
+    empty.className = 'home-empty';
+    empty.textContent = 'La corbeille est vide.';
+    grid.appendChild(empty);
+  }
+  requestAnimationFrame(() => scalePreviews(grid));
+}
+
+function restoreProjectById(id) {
+  const list = projectsCache;
+  const project = list.find((x) => x.id === id);
+  if (!project) return;
+  project.deleted = false;
+  project.deletedAt = 0;
+  saveProjects(list);
+  refreshHome();
+  toast('Présentation restaurée.');
+}
+
+function purgeProjectById(id) {
+  const project = projectsCache.find((x) => x.id === id);
+  if (!project) return;
+  if (!window.confirm('Supprimer définitivement « ' + (project.title || 'Sans titre') + ' » ? Cette action est irréversible.')) return;
+  saveProjects(projectsCache.filter((x) => x.id !== id));
+  refreshHome();
+  toast('Présentation définitivement supprimée.');
+}
+
+function emptyTrash() {
+  const count = projectsCache.filter((p) => p.deleted).length;
+  if (!count) { toast('La corbeille est déjà vide.'); return; }
+  if (!window.confirm('Supprimer définitivement ' + count + ' présentation(s) de la corbeille ? Cette action est irréversible.')) return;
+  saveProjects(projectsCache.filter((p) => !p.deleted));
+  refreshHome();
+  toast('Corbeille vidée.');
 }
 
 function exportJson() {
@@ -2367,10 +2595,7 @@ function onKeydown(event) {
     return;
   }
 
-  if (!$('#welcome-overlay').hidden) {
-    if (event.key === 'Escape') dismissWelcome();
-    return;
-  }
+  if (document.body.dataset.view !== 'editor') return;
 
   if (event.key === 'F1' || (event.key === '?' && !typing)) {
     event.preventDefault();
@@ -2413,7 +2638,7 @@ function onKeydown(event) {
     toast('Présentation enregistrée.');
   } else if (meta && event.key.toLowerCase() === 'o') {
     event.preventDefault();
-    openProjects();
+    goHome('proj');
   } else if (meta && event.key.toLowerCase() === 'c') {
     copySelected();
   } else if (meta && event.key.toLowerCase() === 'x') {
@@ -2536,14 +2761,15 @@ let storageWarnAt = 0;
 let pressureCheckedAt = 0;
 
 function idbOpen() {
-  if (!window.indexedDB) return Promise.reject(new Error('idb-indisponible'));
+  if (!window.indexedDB) { idbOpen.failed = true; return Promise.reject(new Error('idb-indisponible')); }
   if (!idbOpen.promise) {
     idbOpen.promise = new Promise((resolve, reject) => {
       const request = indexedDB.open('diapos-db-v1', 1);
       request.onupgradeneeded = () => { request.result.createObjectStore('kv'); };
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('idb-erreur'));
+      request.onerror = () => { idbOpen.failed = true; reject(request.error || new Error('idb-erreur')); };
     });
+    idbOpen.promise.catch(() => { idbOpen.failed = true; });
   }
   return idbOpen.promise;
 }
@@ -2613,12 +2839,13 @@ function checkStoragePressure() {
 }
 
 function lightProject(project) {
-  return { id: project.id, title: project.title, created: project.created, updated: project.updated, slides: project.slides, favorite: !!project.favorite, folder: project.folder || '', overflow: true };
+  return { id: project.id, title: project.title, created: project.created, updated: project.updated, slides: project.slides, favorite: !!project.favorite, folder: project.folder || '', deleted: !!project.deleted, deletedAt: project.deletedAt || 0, overflow: true };
 }
 
 function scheduleFlush(delay) {
   if (storageWiped) return;
   storageDirty = true;
+  setSaveState('saving');
   clearTimeout(flushTimer);
   flushTimer = setTimeout(() => { flushTimer = null; flushNow(); }, delay || 500);
 }
@@ -2633,6 +2860,7 @@ function flushNow() {
   idbSet('projects', { at: stamp, list: JSON.parse(JSON.stringify(projectsCache)) });
   idbSet('recovery', { at: stamp, doc: JSON.parse(JSON.stringify(doc)) });
   checkStoragePressure();
+  setSaveState(okDoc && okIndex ? 'saved' : 'error');
   return okDoc && okIndex;
 }
 
@@ -2686,6 +2914,8 @@ function normalizeProject(project) {
     slides: project.slides || (project.doc ? project.doc.slides.length : 0),
     favorite: !!project.favorite,
     folder: project.folder || '',
+    deleted: !!project.deleted,
+    deletedAt: project.deletedAt || 0,
     doc: project.doc || null,
     versions: Array.isArray(project.versions) ? project.versions : [],
   };
@@ -2774,9 +3004,8 @@ function openProjectById(id) {
   history = [snapshot()];
   historyIndex = 0;
   commit();
-  renderAll();
   closeProjects();
-  dismissWelcome();
+  openEditorView();
   toast('Présentation « ' + project.title + ' » ouverte.');
 }
 
@@ -2812,6 +3041,8 @@ function duplicateProjectById(id) {
   copy.created = Date.now();
   copy.updated = Date.now();
   copy.favorite = false;
+  copy.deleted = false;
+  copy.deletedAt = 0;
   copy.versions = [];
   const list = loadProjects();
   list.push(copy);
@@ -2823,11 +3054,13 @@ function duplicateProjectById(id) {
 function deleteProjectById(id) {
   const project = loadProjects().find((x) => x.id === id);
   if (!project) return;
-  if (!window.confirm('Supprimer « ' + project.title + ' » ? Cette action est définitive.')) return;
-  saveProjects(loadProjects().filter((x) => x.id !== id));
-  if (doc && doc.projectId === id) doc.projectId = uid();
+  if (!window.confirm('Mettre « ' + (project.title || 'Sans titre') + ' » à la corbeille ? Vous pourrez la restaurer depuis l’accueil.')) return;
+  project.deleted = true;
+  project.deletedAt = Date.now();
+  saveProjects(projectsCache);
   renderProjects();
-  toast('Présentation supprimée.');
+  refreshHome();
+  toast('Présentation déplacée dans la corbeille.');
 }
 
 function toggleFavoriteProject(id) {
@@ -2889,9 +3122,10 @@ function renderProjects() {
   const sub = $('#projects-sub');
   const folderSelect = $('#projects-folder');
   if (!grid) return;
-  let projects = loadProjects().filter((p) => p.doc);
+  if (!folderSelect && projectsMode !== 'versions') return;
+  let projects = loadProjects().filter((p) => p.doc && !p.deleted);
   if (projectsMode === 'versions') {
-    folderSelect.hidden = true;
+    if (folderSelect) folderSelect.hidden = true;
     const project = projects.find((p) => p.id === (doc && doc.projectId));
     sub.hidden = false;
     sub.innerHTML = '';
@@ -2927,7 +3161,7 @@ function renderProjects() {
     grid.innerHTML = '';
     return;
   }
-  folderSelect.hidden = false;
+  if (folderSelect) folderSelect.hidden = false;
   sub.hidden = true;
   const folders = Array.from(new Set(projects.map((p) => p.folder).filter(Boolean)));
   folderSelect.innerHTML = '';
@@ -2984,6 +3218,7 @@ function renderProjects() {
     inner.style.left = Math.max(0, (thumb.clientWidth - SLIDE_W * scale) / 2) + 'px';
     inner.style.top = Math.max(0, (thumb.clientHeight - SLIDE_H * scale) / 2) + 'px';
   });
+  refreshHome();
 }
 
 function projectCard(project) {
@@ -3017,7 +3252,7 @@ function projectCard(project) {
    ['Dupliquer', () => duplicateProjectById(project.id)],
    ['Dossier…', () => setProjectFolder(project.id)],
    ['Versions', () => { openProjectById(project.id); openProjects('versions'); }],
-   ['Supprimer', () => deleteProjectById(project.id), 'danger'],
+   ['Corbeille', () => deleteProjectById(project.id), 'danger'],
   ].forEach(([label, fn, cls]) => {
     const btn = document.createElement('button');
     if (cls) btn.className = cls;
@@ -3035,7 +3270,7 @@ function projectCard(project) {
 const MENUS = [
   { label: 'Fichier', items: [
     { label: 'Nouvelle présentation', action: newDoc },
-    { label: 'Mes présentations…', action: () => openProjects() },
+    { label: 'Mes présentations…', action: () => goHome('proj') },
     { sep: true },
     { label: 'Enregistrer', shortcut: 'Ctrl+S', action: () => { saveDoc(); persistProject(true); toast('Présentation enregistrée.'); } },
     { label: 'Enregistrer sous…', action: saveProjectAs },
@@ -3048,7 +3283,7 @@ const MENUS = [
     { label: 'Exporter un .json…', action: exportJson },
     { label: 'Sauvegarde complète (tous les projets)…', action: exportBackup },
   ] },
-  { label: 'Modifier', items: [
+  { label: 'Éditer', items: [
     { label: 'Annuler', shortcut: 'Ctrl+Z', action: undo, disabled: () => historyIndex <= 0 },
     { label: 'Rétablir', shortcut: 'Ctrl+Y', action: redo, disabled: () => historyIndex >= history.length - 1 },
     { sep: true },
@@ -3067,17 +3302,6 @@ const MENUS = [
     { sep: true },
     { label: 'Copier le style', shortcut: 'Ctrl+Maj+C', action: copyStyle, disabled: noSelection },
     { label: 'Coller le style', shortcut: 'Ctrl+Maj+V', action: pasteStyle, disabled: () => !styleClipboard || noSelection() },
-  ] },
-  { label: 'Affichage', items: [
-    { label: 'Zoom avant', shortcut: 'Ctrl + molette', action: () => setZoom(0.1) },
-    { label: 'Zoom arrière', action: () => setZoom(-0.1) },
-    { label: 'Zoom 100 %', action: () => { userZoom = 1; fitCanvas(); } },
-    { label: 'Ajuster à l’écran', action: resetZoom },
-    { sep: true },
-    { label: 'Plein écran', action: toggleFullscreen },
-    { sep: true },
-    { label: 'Panneau des diapositives', check: () => !$('#slides-panel').hidden, action: () => { $('#slides-panel').hidden = !$('#slides-panel').hidden; setTimeout(fitCanvas, 0); } },
-    { label: 'Panneau des propriétés', check: () => !$('#props-panel').hidden, action: () => { $('#props-panel').hidden = !$('#props-panel').hidden; setTimeout(fitCanvas, 0); } },
   ] },
   { label: 'Insérer', items: [
     { label: 'Zone de texte', action: () => addElement('text') },
@@ -3099,84 +3323,38 @@ const MENUS = [
     { label: 'Numéro de page', action: insertPageNumber },
     { label: 'Arrière-plan dégradé…', sub: GRADIENTS.map(([name, css]) => ({ label: name, action: () => applyGradient(css) })) },
   ] },
-  { label: 'Texte', items: [
-    { label: 'Police…', disabled: () => !textSelection(), sub: FONT_OPTIONS.map((font) => ({ label: font, action: () => { const el = textSelection(); if (el) patchElement(el.id, { fontFamily: font }, { commit: true }); } })) },
-    { label: 'Taille + 10 %', disabled: () => !textSelection(), action: () => scaleTextFont(1.1) },
-    { label: 'Taille − 10 %', disabled: () => !textSelection(), action: () => scaleTextFont(0.9) },
+  { label: 'Diapositive', items: [
+    { label: 'Nouvelle diapositive', action: addSlide },
+    { label: 'Dupliquer la diapositive', action: () => duplicateSlide(current) },
+    { label: 'Supprimer la diapositive', action: () => deleteSlide(current) },
     { sep: true },
-    { label: 'Gras', check: () => Boolean(textSelection() && textSelection().bold), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { bold: !el.bold }, { commit: true }); } },
-    { label: 'Italique', check: () => Boolean(textSelection() && textSelection().italic), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { italic: !el.italic }, { commit: true }); } },
-    { label: 'Souligné', check: () => Boolean(textSelection() && textSelection().underline), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { underline: !el.underline }, { commit: true }); } },
+    { label: 'Restaurer une version…', action: () => openProjects('versions') },
     { sep: true },
-    { label: 'Aligner à gauche', check: () => Boolean(textSelection() && textSelection().align === 'left'), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { align: 'left' }, { commit: true }); } },
-    { label: 'Aligner au centre', check: () => Boolean(textSelection() && textSelection().align === 'center'), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { align: 'center' }, { commit: true }); } },
-    { label: 'Aligner à droite', check: () => Boolean(textSelection() && textSelection().align === 'right'), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { align: 'right' }, { commit: true }); } },
-    { sep: true },
-    { label: 'Interligne +', disabled: () => !textSelection(), action: () => bumpText('lineHeight', 0.1, 0.8, 2.4) },
-    { label: 'Interligne −', disabled: () => !textSelection(), action: () => bumpText('lineHeight', -0.1, 0.8, 2.4) },
-    { label: 'Espacement +', disabled: () => !textSelection(), action: () => bumpText('letterSpacing', 1, 0, 24) },
-    { label: 'Espacement −', disabled: () => !textSelection(), action: () => bumpText('letterSpacing', -1, 0, 24) },
-  ] },
-  { label: 'Éléments', items: [
-    { label: 'Premier plan', action: () => reorderElement(selectedId, 9999), disabled: noSelection },
-    { label: 'Avancer', action: () => reorderElement(selectedId, 1), disabled: noSelection },
-    { label: 'Reculer', action: () => reorderElement(selectedId, -1), disabled: noSelection },
-    { label: 'Arrière-plan', action: () => reorderElement(selectedId, -9999), disabled: noSelection },
-    { sep: true },
-    { label: 'Aligner à gauche', action: () => alignElement(findElement(selectedId), 'left'), disabled: noSelection },
-    { label: 'Centrer horizontalement', action: () => alignElement(findElement(selectedId), 'hcenter'), disabled: noSelection },
-    { label: 'Aligner à droite', action: () => alignElement(findElement(selectedId), 'right'), disabled: noSelection },
-    { label: 'Aligner en haut', action: () => alignElement(findElement(selectedId), 'top'), disabled: noSelection },
-    { label: 'Centrer verticalement', action: () => alignElement(findElement(selectedId), 'vcenter'), disabled: noSelection },
-    { label: 'Aligner en bas', action: () => alignElement(findElement(selectedId), 'bottom'), disabled: noSelection },
-  ] },
-  { label: 'Position', items: [
-    { label: 'Centrer sur la diapositive', action: () => { const el = findElement(selectedId); if (el) { alignElement(el, 'hcenter'); alignElement(el, 'vcenter'); } }, disabled: noSelection },
-    { label: 'Plein cadre (toute la diapo)', action: () => { const el = findElement(selectedId); if (el) patchElement(el.id, { x: 0, y: 0, w: SLIDE_W, h: SLIDE_H }, { commit: true }); }, disabled: noSelection },
-    { sep: true },
-    { label: 'Rotation +15°', action: () => { const el = findElement(selectedId); if (el) patchElement(el.id, { rotation: (el.rotation + 15) % 360 }, { commit: true }); }, disabled: noSelection },
-    { label: 'Rotation −15°', action: () => { const el = findElement(selectedId); if (el) patchElement(el.id, { rotation: (el.rotation + 345) % 360 }, { commit: true }); }, disabled: noSelection },
-    { sep: true },
-    { label: 'Ombre portée', check: () => Boolean(findElement(selectedId) && findElement(selectedId).shadow), disabled: noSelection, action: () => { const el = findElement(selectedId); if (el) patchElement(el.id, { shadow: !el.shadow }, { commit: true }); } },
-  ] },
-  { label: 'Animations', items: ELEMENT_ANIMS.filter(([value]) => value !== 'none').map(([value, label]) => (
-    { label: label, check: () => Boolean(findElement(selectedId) && findElement(selectedId).anim === value), disabled: noSelection, action: () => { patchElement(selectedId, { anim: value }, { commit: true }); previewAnimation(findElement(selectedId)); } }
-  )).concat([
-    { sep: true },
-    { label: 'Ordre d’apparition…', disabled: noSelection, sub: [['0', 'Immédiat'], ['1', '+1 temps'], ['2', '+2 temps'], ['3', '+3 temps']].map(([v, l]) => ({ label: l, action: () => patchElement(selectedId, { animOrder: Number(v) }, { commit: true }) })) },
-    { label: 'Aperçu de l’animation', disabled: () => noSelection() || !(findElement(selectedId) || {}).anim, action: () => previewAnimation(findElement(selectedId)) },
-    { label: 'Retirer l’animation', disabled: noSelection, action: () => patchElement(selectedId, { anim: 'none' }, { commit: true }) },
-    { sep: true },
-    { label: 'Transition de la diapositive…', sub: TRANSITIONS.map(([value, label]) => ({ label: label, action: () => { currentSlide().transition = value; saveDoc(); } })) },
-  ]) },
-  { label: 'Présentation', items: [
     { label: 'Lancer depuis le début', shortcut: 'F5', action: presentFromStart },
     { label: 'Lancer de la diapositive courante', action: present },
+    { sep: true },
+    { label: 'Transition…', sub: TRANSITIONS.map(([value, label]) => ({ label: label, action: () => { currentSlide().transition = value; saveDoc(); } })) },
   ] },
-  { label: 'Partager', items: [
-    { label: 'Copier la présentation (JSON)', action: () => {
-      const payload = JSON.stringify({ app: 'diapos', version: 1, doc }, null, 2);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(payload).then(() => toast('Présentation copiée dans le presse-papiers.'), () => toast('Copie impossible dans ce navigateur.'));
-      } else toast('Copie impossible dans ce navigateur.');
-    } },
-    { label: 'Exporter le fichier (.json)…', action: exportJson },
-    { label: 'Imprimer / PDF', action: printDoc },
-  ] },
-  { label: 'Exporter', items: [
-    { label: 'Image PNG (diapositive)', action: exportPng },
-    { label: 'PDF / Impression…', action: printDoc },
-    { label: 'Document JSON (.json)…', action: exportJson },
+  { label: 'Affichage', items: [
+    { label: 'Zoom avant', shortcut: 'Ctrl + molette', action: () => setZoom(0.1) },
+    { label: 'Zoom arrière', action: () => setZoom(-0.1) },
+    { label: 'Zoom 100 %', action: () => { userZoom = 1; fitCanvas(); } },
+    { label: 'Ajuster à l’écran', action: resetZoom },
+    { sep: true },
+    { label: 'Plein écran', action: toggleFullscreen },
+    { sep: true },
+    { label: 'Panneau des diapositives', check: () => !$('#slides-panel').hidden, action: () => { $('#slides-panel').hidden = !$('#slides-panel').hidden; setTimeout(fitCanvas, 0); } },
+    { label: 'Panneau des propriétés', check: () => !$('#props-panel').hidden, action: () => { $('#props-panel').hidden = !$('#props-panel').hidden; setTimeout(fitCanvas, 0); } },
   ] },
   { label: 'Paramètres', items: [
-    { label: 'Clé API Mistral…', action: () => { dismissWelcome(); openAi(); } },
+    { label: 'Clé API Mistral…', action: openAi },
     { sep: true },
     { label: 'Raccourcis clavier', shortcut: 'F1', action: openHelp },
-    { label: 'Mes présentations…', action: () => openProjects() },
+    { label: 'Mes présentations…', action: () => goHome('proj') },
     { sep: true },
     { label: 'Effacer toutes les données locales', danger: true, action: wipeAllData },
   ] },
-];
+];;
 
 let openMenuIndex = null;
 let menuHoverArmed = false;
@@ -3276,6 +3454,162 @@ function closeMenu() {
   document.querySelectorAll('#menubar .menubar-btn.open').forEach((btn) => btn.classList.remove('open'));
 }
 
+/* ===== V9 — rail latéral, menus ancrés, état de sauvegarde ===== */
+
+function openAnchorMenu(anchor, items) {
+  closeMenu();
+  menuDropdown = buildDropdown(items, false);
+  const rect = anchor.getBoundingClientRect();
+  menuDropdown.style.top = rect.bottom + 6 + 'px';
+  menuDropdown.style.right = Math.max(window.innerWidth - rect.right, 8) + 'px';
+  document.body.appendChild(menuDropdown);
+}
+
+let activeRailTab = null;
+
+function toggleRailTab(tab) {
+  const panel = $('#side-panel');
+  if (!panel) return;
+  if (activeRailTab === tab) {
+    activeRailTab = null;
+    panel.hidden = true;
+    document.querySelectorAll('.rail-btn').forEach((b) => b.classList.remove('active'));
+    setTimeout(fitCanvas, 0);
+    return;
+  }
+  activeRailTab = tab;
+  document.querySelectorAll('.rail-btn').forEach((b) => b.classList.toggle('active', b.dataset.rail === tab));
+  panel.hidden = false;
+  panel.innerHTML = '';
+  buildRailPanel(tab, panel);
+  setTimeout(fitCanvas, 0);
+}
+
+const TEXT_PRESETS = [
+  ['Titre', { text: 'Titre de section', fontSize: 44, bold: true, w: 600, h: 70 }],
+  ['Sous-titre', { text: 'Sous-titre', fontSize: 24, w: 500, h: 40, opacity: .85 }],
+  ['Corps de texte', { text: 'Votre texte ici.\nDouble-cliquez pour le modifier.', fontSize: 18, w: 420, h: 90 }],
+  ['Liste à puces', { text: '— Premier point\n— Deuxième point\n— Troisième point', fontSize: 20, w: 420, h: 140 }],
+  ['Citation', { text: '« Une belle idée, bien racontée. »', fontSize: 30, italic: true, w: 480, h: 100 }],
+  ['Chiffre clé', { text: '98 %', fontSize: 96, bold: true, w: 400, h: 140 }],
+];
+
+const RAIL_SHAPES = [
+  ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['triangle', 'Triangle'],
+  ['star', 'Étoile'], ['diamond', 'Losange'], ['line', 'Ligne'],
+  ['arrow', 'Flèche'], ['table', 'Tableau'], ['chart', 'Graphique'],
+];
+
+const BG_COLORS = ['#ffffff', '#f6f5f2', '#efe9dd', '#1d1130', '#0c2431', '#12291b', '#2d0f1e', '#17181c', '#312e81', '#6c5ce7'];
+
+function buildRailPanel(tab, panel) {
+  if (tab === 'templates') {
+    panel.appendChild(propGroup('Mise en page', [chipGrid(TEMPLATES.map((template) => ({
+      label: template.name,
+      onClick: () => applyTemplate(template),
+    })))]));
+    const group = propGroup('Présentations complètes', []);
+    const grid = document.createElement('div');
+    grid.style.display = 'flex';
+    grid.style.flexDirection = 'column';
+    grid.style.gap = '10px';
+    PACKS.forEach((pack) => {
+      const card = packCard(pack);
+      card.style.width = '100%';
+      grid.appendChild(card);
+    });
+    group.appendChild(grid);
+    panel.appendChild(group);
+    requestAnimationFrame(() => scalePreviews(panel));
+  } else if (tab === 'text') {
+    panel.appendChild(propGroup('Ajouter du texte', [actionRow(TEXT_PRESETS.map(([label, extra]) => [label, () => addElement('text', extra)]))]));
+    panel.appendChild(propGroup('Astuce', [htmlRow('<p class="hint">Double-cliquez sur le fond de la diapositive pour créer un texte à l’endroit du clic.</p>')]));
+  } else if (tab === 'elements') {
+    panel.appendChild(propGroup('Formes et contenus', [actionRow(RAIL_SHAPES.map(([type, label]) => [label, () => addElement(type)]))]));
+  } else if (tab === 'images') {
+    const group = propGroup('Vos images', [htmlRow('<p class="hint">Importez une image depuis votre ordinateur. Elle est intégrée à la présentation (4 Mo maximum).</p>')]);
+    const row = document.createElement('div');
+    row.className = 'prop-actions';
+    const btn = document.createElement('button');
+    btn.className = 'primary';
+    btn.textContent = 'Choisir une image…';
+    btn.addEventListener('click', () => { pendingImageReplace = null; $('#file-image').click(); });
+    row.appendChild(btn);
+    group.appendChild(row);
+    panel.appendChild(group);
+  } else if (tab === 'backgrounds') {
+    panel.appendChild(propGroup('Thèmes', [chipGrid(THEMES.map((theme) => ({
+      label: theme.name,
+      colors: [theme.bg, theme.accent, theme.accent2],
+      onClick: () => applyTheme(theme),
+    })))]));
+    panel.appendChild(propGroup('Couleurs unies', [swatchRow(BG_COLORS)]));
+    panel.appendChild(propGroup('Dégradés', [gradientGrid()]));
+  }
+}
+
+function swatchRow(colors) {
+  const row = document.createElement('div');
+  row.className = 'swatch-row';
+  colors.forEach((color) => {
+    const swatch = document.createElement('button');
+    swatch.className = 'swatch';
+    swatch.style.background = color;
+    swatch.title = color;
+    swatch.addEventListener('click', () => {
+      currentSlide().background = color;
+      saveDoc();
+      renderSlide();
+      renderThumbs();
+      commit();
+    });
+    row.appendChild(swatch);
+  });
+  return row;
+}
+
+function copyDocText() {
+  const lines = [doc.title || 'Présentation'];
+  doc.slides.forEach((slide, index) => {
+    lines.push('', '— Diapositive ' + (index + 1) + ' —');
+    slide.elements.filter((el) => el.type === 'text' && el.text).forEach((el) => lines.push(el.text));
+  });
+  const payload = lines.join('\n');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(payload).then(() => toast('Texte de la présentation copié.'), () => toast('Copie impossible dans ce navigateur.'));
+  } else toast('Copie impossible dans ce navigateur.');
+}
+
+function setSaveState(state) {
+  const chip = $('#save-state');
+  if (!chip) return;
+  chip.dataset.state = state;
+  chip.textContent = state === 'saving' ? 'Enregistrement…' : (state === 'error' ? 'Erreur de sauvegarde' : 'Enregistré');
+}
+
+function checkStorageHealth() {
+  if (idbOpen.failed) {
+    toast('Stockage local limité : IndexedDB est indisponible, la sauvegarde se limite au navigateur actuel.', 6000);
+  }
+}
+
+window.addEventListener('storage', (event) => {
+  if (!event.key || !APP_LS_KEYS.includes(event.key)) return;
+  const banner = $('#conflict-banner');
+  if (banner) banner.hidden = false;
+});
+
+let lastErrorToast = 0;
+function reportError(message) {
+  const now = Date.now();
+  if (now - lastErrorToast > 8000) {
+    lastErrorToast = now;
+    toast('Une erreur est survenue, mais vos données sont en sécurité.');
+  }
+}
+window.addEventListener('error', (event) => reportError(event.message));
+window.addEventListener('unhandledrejection', (event) => reportError(String(event.reason)));
+
 function bindEvents() {
   const slide = $('#slide');
   slide.addEventListener('pointerdown', onSlidePointerDown);
@@ -3298,10 +3632,21 @@ function bindEvents() {
   $('#projects-overlay').addEventListener('click', (event) => {
     if (event.target.id === 'projects-overlay') closeProjects();
   });
-  $('#projects-search').addEventListener('input', () => { projectsSearch = $('#projects-search').value; renderProjects(); });
-  $('#projects-sort').addEventListener('change', () => { projectsSort = $('#projects-sort').value; renderProjects(); });
-  $('#projects-folder').addEventListener('change', () => { projectsFolder = $('#projects-folder').value; renderProjects(); });
-  $('#w-projects').addEventListener('click', () => openProjects());
+
+  $('#btn-back-home').addEventListener('click', () => { persistProject(true); goHome('acc'); });
+  document.querySelectorAll('#home-nav .nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => goHome(btn.dataset.home));
+  });
+  $('#home-new').addEventListener('click', startBlankDoc);
+  $('#home-ai').addEventListener('click', () => { startBlankDoc(); openAi(); });
+  $('#home-search').addEventListener('input', renderHomeGallery);
+  $('#home-proj-search').addEventListener('input', () => { projectsSearch = $('#home-proj-search').value; renderHomeProjects(); });
+  $('#home-proj-sort').addEventListener('change', () => { projectsSort = $('#home-proj-sort').value; renderHomeProjects(); });
+  $('#home-proj-folder').addEventListener('change', () => { projectsFolder = $('#home-proj-folder').value; renderHomeProjects(); });
+  $('#home-trash-empty').addEventListener('click', emptyTrash);
+  $('#props-close').addEventListener('click', () => { $('#props-panel').hidden = true; setTimeout(fitCanvas, 0); });
+  $('#conflict-reload').addEventListener('click', () => location.reload());
+  $('#conflict-ignore').addEventListener('click', () => { $('#conflict-banner').hidden = true; });
 
   $('#context-menu').addEventListener('click', (event) => {
     const action = event.target.closest('[data-ctx]');
@@ -3338,7 +3683,7 @@ function bindEvents() {
   $('#zoom-out').addEventListener('click', () => setZoom(-0.1));
   $('#zoom-reset').addEventListener('click', resetZoom);
   $('#btn-help').addEventListener('click', openHelp);
-  $('#btn-ai').addEventListener('click', () => { dismissWelcome(); openAi(); });
+  $('#btn-ai').addEventListener('click', openAi);
   $('#ai-close').addEventListener('click', closeAi);
   $('#ai-overlay').addEventListener('click', (event) => {
     if (event.target.id === 'ai-overlay') closeAi();
@@ -3352,12 +3697,6 @@ function bindEvents() {
   $('#ai-gen-slide').addEventListener('click', () => aiGenerate('slide'));
   $('#ai-gen-deck').addEventListener('click', () => aiGenerate('deck'));
   $('#ai-improve').addEventListener('click', () => aiGenerate('improve'));
-  $('#w-create').addEventListener('click', dismissWelcome);
-  $('#w-search').addEventListener('input', renderWelcomeGallery);
-  $('#w-blank').addEventListener('click', dismissWelcome);
-  $('#w-demo').addEventListener('click', () => { dismissWelcome(); demoDeck(); toast('Exemple chargé — explorez et modifiez tout !'); });
-  $('#w-ai').addEventListener('click', () => { dismissWelcome(); openAi(); });
-  $('#w-skip').addEventListener('click', dismissWelcome);
   $('#help-overlay').addEventListener('click', (event) => {
     if (event.target.id === 'help-overlay') closeHelp();
   });
@@ -3394,31 +3733,39 @@ function bindEvents() {
   window.addEventListener('resize', fitCanvas);
   document.addEventListener('keydown', onKeydown);
 
-  document.querySelectorAll('#toolbar [data-add]').forEach((button) => {
-    button.addEventListener('click', () => {
-      if (button.dataset.add === 'image') {
-        pendingImageReplace = null;
-        $('#file-image').click();
-      } else {
-        addElement(button.dataset.add);
-      }
-    });
+  document.querySelectorAll('.rail-btn').forEach((button) => {
+    button.addEventListener('click', () => toggleRailTab(button.dataset.rail));
+  });
+
+  $('#btn-export').addEventListener('click', (event) => {
+    event.stopPropagation();
+    openAnchorMenu(event.currentTarget, [
+      { label: 'Image PNG (diapositive)', action: exportPng },
+      { label: 'PDF / Impression…', action: printDoc },
+      { label: 'Document JSON (.json)…', action: exportJson },
+      { label: 'Sauvegarde complète…', action: exportBackup },
+      { sep: true },
+      { label: 'Importer un .json…', action: () => $('#file-import').click() },
+    ]);
+  });
+  $('#btn-share').addEventListener('click', (event) => {
+    event.stopPropagation();
+    openAnchorMenu(event.currentTarget, [
+      { label: 'Copier le texte de la présentation', action: copyDocText },
+      { label: 'Fichier .json (à transmettre)…', action: exportJson },
+      { label: 'PDF / Impression…', action: printDoc },
+    ]);
   });
 
   $('#file-image').addEventListener('change', onImageFile);
   $('#btn-add-slide').addEventListener('click', addSlide);
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-redo').addEventListener('click', redo);
-  $('#btn-new').addEventListener('click', newDoc);
-  $('#btn-export').addEventListener('click', exportJson);
-  $('#btn-import').addEventListener('click', () => $('#file-import').click());
   $('#file-import').addEventListener('change', (event) => {
     const file = event.target.files[0];
     event.target.value = '';
     if (file) importJson(file);
   });
-  $('#btn-print').addEventListener('click', printDoc);
-  $('#btn-png').addEventListener('click', exportPng);
   $('#btn-present').addEventListener('click', present);
   $('#present-overlay').addEventListener('click', (event) => {
     if (event.target.id === 'present-overlay' || event.target.id === 'present-stage') presentNext(1);
@@ -3440,7 +3787,8 @@ async function init() {
   bindEvents();
   renderAll();
   persistProject();
-  showWelcome(false);
+  goHome('acc');
+  checkStorageHealth();
 }
 
 window.addEventListener('beforeunload', () => {

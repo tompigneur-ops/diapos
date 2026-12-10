@@ -3,67 +3,136 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Diapos — éditeur de présentations</title>
+<title>Diapos — créez de belles présentations</title>
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-<header id="topbar">
-  <div class="brand">Diapos<span>studio</span></div>
-  <input id="doc-title" title="Titre de la présentation" value="Présentation sans titre" spellcheck="false">
-  <div class="top-actions">
-    <button id="btn-new" title="Nouvelle présentation">Nouveau</button>
-    <button id="btn-undo" title="Annuler (Ctrl+Z)">↶</button>
-    <button id="btn-redo" title="Rétablir (Ctrl+Y)">↷</button>
-    <button id="btn-import" title="Importer un .json">Importer</button>
-    <button id="btn-export" title="Exporter en .json">Exporter</button>
-    <button id="btn-png" title="Exporter la diapositive courante en PNG">PNG</button>
-    <button id="btn-print" title="Imprimer / Exporter en PDF">PDF</button>
-    <button id="btn-ai" class="ai-btn" title="Assistant IA">✨ Assistant IA</button>
-    <button id="btn-help" title="Raccourcis clavier (?)">?</button>
-    <button id="btn-present" class="primary" title="Mode présentation">▶ Présenter</button>
-  </div>
-  <input type="file" id="file-import" accept="application/json,.json" hidden>
-</header>
+<body data-view="home">
 
-<nav id="menubar" aria-label="Menus"></nav>
+<!-- ══════════════ ACCUEIL ══════════════ -->
+<div id="home-view">
+  <aside id="home-nav">
+    <div class="brand">Diapos<span>studio</span></div>
+    <nav class="home-menu">
+      <button class="nav-item active" data-home="acc"><span class="nav-ico">⌂</span>Accueil</button>
+      <button class="nav-item" data-home="proj"><span class="nav-ico">▦</span>Mes présentations</button>
+      <button class="nav-item" data-home="tpl"><span class="nav-ico">◈</span>Modèles</button>
+      <button class="nav-item" data-home="fav"><span class="nav-ico">★</span>Favoris</button>
+      <button class="nav-item" data-home="trash"><span class="nav-ico">⌫</span>Corbeille</button>
+    </nav>
+    <div class="home-nav-foot">
+      <button id="home-new" class="primary wide">+ Créer une présentation</button>
+      <button id="home-ai" class="wide ghost">✨ Créer avec l’IA</button>
+    </div>
+  </aside>
 
-<div id="toolbar">
-  <span class="toolbar-label">Insérer</span>
-  <button data-add="text">T&nbsp; Texte</button>
-  <button data-add="rect">▭&nbsp; Rectangle</button>
-  <button data-add="ellipse">◯&nbsp; Ellipse</button>
-  <button data-add="triangle">△&nbsp; Triangle</button>
-  <button data-add="star">★&nbsp; Étoile</button>
-  <button data-add="image">🖼&nbsp; Image</button>
-  <span class="toolbar-hint">Double-clic : éditer un texte · Alt+glisser : dupliquer · Suppr : effacer · Ctrl+D : dupliquer · Ctrl+Z : annuler</span>
-  <input type="file" id="file-image" accept="image/*" hidden>
+  <main id="home-main">
+    <section class="home-section" data-home-section="acc">
+      <h1 class="home-title">Bonjour 👋</h1>
+      <p class="home-sub">Que voulez-vous créer aujourd’hui ?</p>
+      <div class="home-cta-row">
+        <input id="home-search" type="search" placeholder="Rechercher un modèle…" spellcheck="false">
+      </div>
+      <h2 class="home-h2" id="recent-title">Reprendre</h2>
+      <div class="card-grid" id="home-recents"></div>
+      <h2 class="home-h2">Modèles par catégorie</h2>
+      <div id="home-cats"></div>
+      <div class="card-grid" id="home-gallery"></div>
+    </section>
+
+    <section class="home-section" data-home-section="proj" hidden>
+      <div class="home-head-row">
+        <h1 class="home-title small">Mes présentations</h1>
+        <div class="projects-toolbar">
+          <input id="home-proj-search" type="search" placeholder="Rechercher…" spellcheck="false">
+          <select id="home-proj-folder"></select>
+          <select id="home-proj-sort">
+            <option value="updated">Modifiées récemment</option>
+            <option value="created">Créées récemment</option>
+            <option value="name">Nom (A→Z)</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-grid wide" id="home-projects"></div>
+    </section>
+
+    <section class="home-section" data-home-section="tpl" hidden>
+      <h1 class="home-title small">Modèles</h1>
+      <p class="home-sub">Chaque modèle est une présentation complète et modifiable.</p>
+      <div id="home-tpl-cats"></div>
+      <div class="card-grid" id="home-tpl-gallery"></div>
+    </section>
+
+    <section class="home-section" data-home-section="fav" hidden>
+      <h1 class="home-title small">Favoris</h1>
+      <div class="card-grid" id="home-favs"></div>
+    </section>
+
+    <section class="home-section" data-home-section="trash" hidden>
+      <div class="home-head-row">
+        <h1 class="home-title small">Corbeille</h1>
+        <button id="home-trash-empty" class="ghost danger-ghost">Vider la corbeille</button>
+      </div>
+      <p class="home-sub">Les présentations supprimées restent ici. Rien n’est effacé définitivement sans votre accord.</p>
+      <div class="card-grid" id="home-trash"></div>
+    </section>
+  </main>
 </div>
 
-<main>
-  <aside id="slides-panel">
-    <div class="panel-head">Diapositives</div>
+<!-- ══════════════ ÉDITEUR ══════════════ -->
+<div id="editor-view" hidden>
+  <header id="topbar">
+    <button id="btn-back-home" title="Retour à l’accueil">←</button>
+    <div class="brand compact">Diapos</div>
+    <input id="doc-title" title="Titre de la présentation" value="Présentation sans titre" spellcheck="false">
+    <span id="save-state" data-state="saved">Enregistré</span>
+    <div class="top-actions">
+      <button id="btn-undo" title="Annuler (Ctrl+Z)">↶</button>
+      <button id="btn-redo" title="Rétablir (Ctrl+Y)">↷</button>
+      <button id="btn-help" title="Raccourcis clavier (?)">?</button>
+      <button id="btn-ai" title="Assistant IA">✨ IA</button>
+      <button id="btn-share" title="Partager">Partager</button>
+      <button id="btn-export" title="Exporter">Exporter ▾</button>
+      <button id="btn-present" class="primary" title="Mode présentation (F5)">▶ Présenter</button>
+    </div>
+    <input type="file" id="file-import" accept="application/json,.json" hidden>
+    <input type="file" id="file-image" accept="image/*" hidden>
+  </header>
+
+  <nav id="menubar" aria-label="Menus"></nav>
+
+  <main id="editor-main">
+    <aside id="rail">
+      <button class="rail-btn" data-rail="templates" title="Modèles"><span>◈</span>Modèles</button>
+      <button class="rail-btn" data-rail="text" title="Texte"><span>T</span>Texte</button>
+      <button class="rail-btn" data-rail="elements" title="Éléments"><span>◆</span>Éléments</button>
+      <button class="rail-btn" data-rail="images" title="Images"><span>▣</span>Images</button>
+      <button class="rail-btn" data-rail="backgrounds" title="Arrière-plans"><span>▤</span>Fonds</button>
+    </aside>
+
+    <aside id="side-panel" hidden></aside>
+
+    <section id="editor">
+      <div id="canvas-wrap">
+        <div id="slide" spellcheck="false"></div>
+      </div>
+      <div id="zoom-bar">
+        <button id="zoom-out" title="Zoom arrière (Ctrl+molette)">−</button>
+        <button id="zoom-reset" title="Ajuster à l'écran"><span id="zoom-label">Ajusté</span></button>
+        <button id="zoom-in" title="Zoom avant (Ctrl+molette)">+</button>
+      </div>
+    </section>
+
+    <aside id="props-panel">
+      <div class="panel-head">Propriétés<button id="props-close" class="only-compact" title="Fermer">✕</button></div>
+      <div id="props"></div>
+    </aside>
+  </main>
+
+  <footer id="slides-panel">
     <div id="thumbs"></div>
-    <div class="panel-actions">
-      <button id="btn-add-slide">+ Diapositive</button>
-    </div>
-  </aside>
-
-  <section id="editor">
-    <div id="canvas-wrap">
-      <div id="slide" spellcheck="false"></div>
-    </div>
-    <div id="zoom-bar">
-      <button id="zoom-out" title="Zoom arrière (Ctrl+molette)">−</button>
-      <button id="zoom-reset" title="Ajuster à l'écran"><span id="zoom-label">Ajusté</span></button>
-      <button id="zoom-in" title="Zoom avant (Ctrl+molette)">+</button>
-    </div>
-  </section>
-
-  <aside id="props-panel">
-    <div class="panel-head">Propriétés</div>
-    <div id="props"></div>
-  </aside>
-</main>
+    <button id="btn-add-slide">+ Diapositive</button>
+  </footer>
+</div>
 
 <div id="present-overlay" hidden>
   <div id="present-stage"></div>
@@ -81,6 +150,17 @@
   <div class="sep"></div>
   <button data-ctx="center-h">Centrer horizontalement</button>
   <button data-ctx="center-v">Centrer verticalement</button>
+</div>
+
+<div id="projects-overlay" hidden>
+  <div id="projects-card">
+    <div class="projects-head">
+      <h3>Versions</h3>
+      <button id="projects-close" title="Fermer">✕</button>
+    </div>
+    <div id="projects-sub" hidden></div>
+    <div id="projects-grid"></div>
+  </div>
 </div>
 
 <div id="help-overlay" hidden>
@@ -101,57 +181,6 @@
       <tr><td>Présentation</td><td><kbd>F5</kbd> puis <kbd>←</kbd><kbd>→</kbd></td></tr>
     </table>
     <button id="help-close">Fermer (Échap)</button>
-  </div>
-</div>
-
-<div id="projects-overlay" hidden>
-  <div id="projects-card">
-    <div class="projects-head">
-      <h3>Mes présentations</h3>
-      <button id="projects-close" title="Fermer">✕</button>
-    </div>
-    <div class="projects-toolbar">
-      <input id="projects-search" type="search" placeholder="Rechercher une présentation…" spellcheck="false">
-      <select id="projects-folder"></select>
-      <select id="projects-sort">
-        <option value="updated">Modifiées récemment</option>
-        <option value="created">Créées récemment</option>
-        <option value="name">Nom (A→Z)</option>
-      </select>
-    </div>
-    <div id="projects-sub" hidden></div>
-    <div id="projects-grid"></div>
-    <p class="projects-note">Sauvegarde automatique dans ce navigateur · Exportez en .json pour archiver</p>
-  </div>
-</div>
-
-<div id="welcome-overlay" hidden>
-  <div id="welcome-card">
-    <div class="welcome-glow"></div>
-    <h1>Diapos <span>studio</span></h1>
-    <p class="tagline">Créez des présentations animées et magnifiques en quelques minutes.</p>
-    <div class="welcome-primary">
-      <button id="w-create">+ Créer une présentation</button>
-      <input id="w-search" type="search" placeholder="Rechercher un modèle…" spellcheck="false">
-    </div>
-    <div id="w-cats"></div>
-    <div id="w-gallery"></div>
-    <div class="welcome-actions">
-      <button class="welcome-card-btn" id="w-ai">
-        <b>✨ Créer avec l'IA</b>
-        <span>Décrivez votre sujet, l'assistant construit les diapositives</span>
-      </button>
-      <button class="welcome-card-btn" id="w-demo">
-        <b>🎨 Voir un exemple</b>
-        <span>Une présentation complète générée pour vous</span>
-      </button>
-      <button class="welcome-card-btn" id="w-blank">
-        <b>📄 Partir de zéro</b>
-        <span>Un canvas vierge et tous les outils</span>
-      </button>
-    </div>
-    <button id="w-projects" class="link-btn">Parcourir mes présentations →</button>
-    <button id="w-skip" class="link-btn">Reprendre ma présentation en cours →</button>
   </div>
 </div>
 
@@ -181,6 +210,12 @@
       </div>
     </div>
   </div>
+</div>
+
+<div id="conflict-banner" hidden>
+  <span>Cette présentation a été modifiée dans un autre onglet.</span>
+  <button id="conflict-reload" class="primary">Recharger</button>
+  <button id="conflict-ignore">Ignorer</button>
 </div>
 
 <div id="print-area" aria-hidden="true"></div>

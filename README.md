@@ -13,6 +13,16 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 
 ## Fonctionnalités
 
+### ✨ Refonte de l'expérience (v9)
+
+- **Nouvelle identité visuelle claire** : fond blanc cassé, surfaces blanches, accent violet maîtrisé, ombres légères, coins arrondis, transitions douces — fini le thème sombre
+- **Accueil applicatif complet** : navigation latérale (Accueil, Mes présentations, Modèles, Favoris, **Corbeille**), projets récents avec miniatures, galerie de modèles par catégories, recherche
+- **Suppression non destructive** : les projets supprimés vont dans la corbeille, restaurables ou supprimables définitivement
+- **Éditeur repensé** : barre supérieure épurée (retour, titre, **état de sauvegarde en direct**, annuler/rétablir, partager, exporter, présenter), **rail latéral** (Modèles, Texte, Éléments, Images, Fonds), bandeau de diapositives horizontal en bas
+- **Menus simplifiés** : 12 menus → 6 (Fichier, Éditer, Insérer, Diapositive, Affichage, Paramètres) ; les fonctions avancées restent accessibles dans le panneau de propriétés contextuel (texte, forme, position, calques, **animations**) et les menus contextuels
+- **Responsive réel** : aucun débordement horizontal testé à 1440 / 1024 / 768 / 390 px ; panneaux superposés sur tablette, rail en barre basse sur mobile
+- **Fiabilité renforcée** : bandeau d'avertissement en cas de modification depuis un autre onglet, détection des erreurs JavaScript, alerte si IndexedDB est indisponible, historique plafonné en mémoire (~6 Mo) en plus des 100 niveaux
+
 ### 🛡️ Stockage fiable et récupération (v8)
 
 - **Double stockage** : IndexedDB (données complètes, images incluses) + miroir localStorage (léger) — fini les pertes par manque d'espace

@@ -18,6 +18,7 @@
     <button id="btn-export" title="Exporter en .json">Exporter</button>
     <button id="btn-png" title="Exporter la diapositive courante en PNG">PNG</button>
     <button id="btn-print" title="Imprimer / Exporter en PDF">PDF</button>
+    <button id="btn-help" title="Raccourcis clavier (?)">?</button>
     <button id="btn-present" class="primary" title="Mode présentation">▶ Présenter</button>
   </div>
   <input type="file" id="file-import" accept="application/json,.json" hidden>
@@ -48,6 +49,11 @@
     <div id="canvas-wrap">
       <div id="slide" spellcheck="false"></div>
     </div>
+    <div id="zoom-bar">
+      <button id="zoom-out" title="Zoom arrière (Ctrl+molette)">−</button>
+      <button id="zoom-reset" title="Ajuster à l'écran"><span id="zoom-label">Ajusté</span></button>
+      <button id="zoom-in" title="Zoom avant (Ctrl+molette)">+</button>
+    </div>
   </section>
 
   <aside id="props-panel">
@@ -59,6 +65,39 @@
 <div id="present-overlay" hidden>
   <div id="present-stage"></div>
   <div id="present-hint">← &nbsp;→ pour naviguer · Échap pour quitter</div>
+</div>
+
+<div id="context-menu" hidden>
+  <button data-ctx="duplicate">Dupliquer <span class="kbd">Ctrl+D</span></button>
+  <button data-ctx="copy">Copier <span class="kbd">Ctrl+C</span></button>
+  <button data-ctx="delete" class="danger">Supprimer <span class="kbd">Suppr</span></button>
+  <div class="sep"></div>
+  <button data-ctx="front">Premier plan</button>
+  <button data-ctx="back">Arrière-plan</button>
+  <div class="sep"></div>
+  <button data-ctx="center-h">Centrer horizontalement</button>
+  <button data-ctx="center-v">Centrer verticalement</button>
+</div>
+
+<div id="help-overlay" hidden>
+  <div id="help-card">
+    <h3>Raccourcis clavier</h3>
+    <p class="sub">Tout ce qu'il faut savoir pour aller vite.</p>
+    <table>
+      <tr><td>Éditer un texte</td><td><kbd>Double-clic</kbd></td></tr>
+      <tr><td>Nouveau texte</td><td><kbd>Double-clic</kbd> sur le fond</td></tr>
+      <tr><td>Dupliquer un élément</td><td><kbd>Ctrl+D</kbd> ou <kbd>Alt</kbd> + glisser</td></tr>
+      <tr><td>Copier / Couper / Coller</td><td><kbd>Ctrl+C</kbd><kbd>Ctrl+X</kbd><kbd>Ctrl+V</kbd></td></tr>
+      <tr><td>Supprimer</td><td><kbd>Suppr</kbd></td></tr>
+      <tr><td>Annuler / Rétablir</td><td><kbd>Ctrl+Z</kbd><kbd>Ctrl+Y</kbd></td></tr>
+      <tr><td>Déplacer précisément</td><td><kbd>Flèches</kbd> (+ <kbd>Maj</kbd> = 10 px)</td></tr>
+      <tr><td>Ordre des calques</td><td><kbd>[</kbd><kbd>]</kbd></td></tr>
+      <tr><td>Zoom</td><td><kbd>Ctrl</kbd> + molette</td></tr>
+      <tr><td>Valider / Quitter l'édition</td><td><kbd>Entrée</kbd><kbd>Échap</kbd></td></tr>
+      <tr><td>Présentation</td><td><kbd>F5</kbd> puis <kbd>←</kbd><kbd>→</kbd></td></tr>
+    </table>
+    <button id="help-close">Fermer (Échap)</button>
+  </div>
 </div>
 
 <div id="print-area" aria-hidden="true"></div>

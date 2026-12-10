@@ -22,6 +22,11 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 - **Magnétisme** : les éléments s'aimantent aux bords et centres de la diapositive et des autres éléments, avec repères visuels
 - **Calques au clavier** : `[` recule, `]` avance l'élément sélectionné
 - **Images** : cadrage (couvrir / contenir / remplir) et coins arrondis réglables
+- **Zoom** : Ctrl+molette ou boutons − / % / + en bas à droite, « Ajusté » remet à l'écran
+- **Menu contextuel** : clic droit sur un élément (dupliquer, copier, supprimer, calques, centrage)
+- **Pastilles de couleurs** : 12 couleurs rapides sous chaque sélecteur de couleur
+- **Aide intégrée** : bouton « ? » ou touche F1 pour la liste des raccourcis
+- **Interface v4** : design sombre raffiné, effets de verre, animations douces, états de survol partout, indication sur diapositive vide
 - **Manipulation** : glisser pour déplacer, poignées pour redimensionner, Alt + glisser pour dupliquer, flèches pour ajuster au pixel (Maj + flèches = pas de 10)
 - **Calques** : passer un élément à l'arrière-plan / premier plan
 - **Diapositives** : ajout, duplication, suppression, réordonnancement par glisser-déposer des miniatures
@@ -43,6 +48,9 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 | Ctrl+C / Ctrl+X / Ctrl+V | Copier / couper / coller |
 | `[` / `]` | Reculer / avancer le calque |
 | Double-clic (fond) | Nouvelle zone de texte |
+| F1 ou ? | Aide raccourcis |
+| Clic droit | Menu contextuel de l'élément |
+| Ctrl + molette | Zoom |
 | F5 | Lancer / quitter la présentation |
 
 ## Fichiers

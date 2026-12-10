@@ -106,6 +106,10 @@ let pendingImageReplace = null;
 let presentIndex = 0;
 let clipboard = null;
 let pasteCount = 0;
+let userZoom = null;
+let contextTargetId = null;
+
+const SWATCHES = ['#ffffff', '#f1eaff', '#1d1130', '#0f0a1a', '#8b5cf6', '#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#f43f5e', '#ec4899', '#000000'];
 let idCounter = 0;
 
 const $ = (selector) => document.querySelector(selector);
@@ -343,6 +347,12 @@ function renderSlideInto(container, slide, interactive) {
 function renderSlide() {
   renderSlideInto($('#slide'), currentSlide(), true);
   appendSnapGuides();
+  if (!currentSlide().elements.length) {
+    const hint = document.createElement('div');
+    hint.className = 'slide-empty-hint';
+    hint.textContent = 'Diapositive vide — double-cliquez pour ajouter du texte, ou utilisez la barre Insérer ci-dessus';
+    $('#slide').appendChild(hint);
+  }
 }
 
 function renderThumbs() {
@@ -735,9 +745,22 @@ function fitCanvas() {
   const availableHeight = editor.clientHeight - 48;
   viewScale = Math.min(1, availableWidth / SLIDE_W, availableHeight / SLIDE_H);
   viewScale = Math.max(viewScale, 0.1);
+  if (userZoom) viewScale = clamp(userZoom, 0.2, 3);
   $('#slide').style.transform = 'scale(' + viewScale + ')';
   wrap.style.width = SLIDE_W * viewScale + 'px';
   wrap.style.height = SLIDE_H * viewScale + 'px';
+  const label = $('#zoom-label');
+  if (label) label.textContent = userZoom ? Math.round(viewScale * 100) + ' %' : 'Ajusté';
+}
+
+function setZoom(delta) {
+  userZoom = clamp((userZoom || viewScale) + delta, 0.2, 3);
+  fitCanvas();
+}
+
+function resetZoom() {
+  userZoom = null;
+  fitCanvas();
 }
 
 function renderProps() {
@@ -910,7 +933,26 @@ function colorRow(label, value, onInput, onChange) {
   input.value = normalizeColor(value);
   input.addEventListener('input', () => onInput(input.value));
   if (onChange) input.addEventListener('change', () => onChange());
-  return propRow(label, input);
+  const row = propRow(label, input);
+  row.style.flexWrap = 'wrap';
+  const swatches = document.createElement('div');
+  swatches.className = 'swatch-row';
+  swatches.style.flex = '1 1 100%';
+  SWATCHES.forEach((color) => {
+    const swatch = document.createElement('button');
+    swatch.className = 'swatch';
+    swatch.type = 'button';
+    swatch.title = color;
+    swatch.style.background = color;
+    swatch.addEventListener('click', () => {
+      onInput(color);
+      if (onChange) onChange();
+      input.value = normalizeColor(color);
+    });
+    swatches.appendChild(swatch);
+  });
+  row.appendChild(swatches);
+  return row;
 }
 
 function normalizeColor(value) {
@@ -1034,6 +1076,29 @@ function actionRow(definitions) {
     row.appendChild(button);
   });
   return row;
+}
+
+function showContextMenu(x, y, id) {
+  contextTargetId = id;
+  const menu = $('#context-menu');
+  menu.hidden = false;
+  const width = menu.offsetWidth;
+  const height = menu.offsetHeight;
+  menu.style.left = Math.min(x, window.innerWidth - width - 8) + 'px';
+  menu.style.top = Math.min(y, window.innerHeight - height - 8) + 'px';
+}
+
+function hideContextMenu() {
+  contextTargetId = null;
+  $('#context-menu').hidden = true;
+}
+
+function openHelp() {
+  $('#help-overlay').hidden = false;
+}
+
+function closeHelp() {
+  $('#help-overlay').hidden = true;
 }
 
 function present() {
@@ -1320,6 +1385,19 @@ function onKeydown(event) {
     return;
   }
 
+  if (!$('#help-overlay').hidden) {
+    if (event.key === 'Escape' || event.key === '?') closeHelp();
+    return;
+  }
+
+  if (event.key === 'F1' || (event.key === '?' && !typing)) {
+    event.preventDefault();
+    openHelp();
+    return;
+  }
+
+  if (contextTargetId) hideContextMenu();
+
   if (typing) return;
 
   const meta = event.ctrlKey || event.metaKey;
@@ -1377,6 +1455,58 @@ function renderAll() {
 function bindEvents() {
   const slide = $('#slide');
   slide.addEventListener('pointerdown', onSlidePointerDown);
+  slide.addEventListener('contextmenu', (event) => {
+    const elDiv = event.target.closest('.el');
+    if (!elDiv) return;
+    event.preventDefault();
+    const id = elDiv.dataset.id;
+    if (editingTextId !== id) select(id);
+    showContextMenu(event.clientX, event.clientY, id);
+  });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest('#context-menu')) hideContextMenu();
+  }, true);
+
+  $('#context-menu').addEventListener('click', (event) => {
+    const action = event.target.closest('[data-ctx]');
+    if (!action || !contextTargetId) return;
+    const id = contextTargetId;
+    hideContextMenu();
+    if (action.dataset.ctx === 'duplicate') {
+      selectedId = id;
+      duplicateSelected();
+    } else if (action.dataset.ctx === 'copy') {
+      selectedId = id;
+      copySelected();
+    } else if (action.dataset.ctx === 'delete') {
+      selectedId = id;
+      deleteSelected();
+    } else if (action.dataset.ctx === 'front') {
+      reorderElement(id, 9999);
+    } else if (action.dataset.ctx === 'back') {
+      reorderElement(id, -9999);
+    } else if (action.dataset.ctx === 'center-h') {
+      centerElement(findElement(id), 'h');
+    } else if (action.dataset.ctx === 'center-v') {
+      centerElement(findElement(id), 'v');
+    }
+  });
+
+  $('#editor').addEventListener('wheel', (event) => {
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    setZoom(event.deltaY < 0 ? 0.1 : -0.1);
+  }, { passive: false });
+
+  $('#zoom-in').addEventListener('click', () => setZoom(0.1));
+  $('#zoom-out').addEventListener('click', () => setZoom(-0.1));
+  $('#zoom-reset').addEventListener('click', resetZoom);
+  $('#btn-help').addEventListener('click', openHelp);
+  $('#help-overlay').addEventListener('click', (event) => {
+    if (event.target.id === 'help-overlay') closeHelp();
+  });
+  $('#help-close').addEventListener('click', closeHelp);
   slide.addEventListener('dblclick', (event) => {
     const elDiv = event.target.closest('.el');
     if (!elDiv) {

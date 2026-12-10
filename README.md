@@ -1,0 +1,46 @@
+# Diapos studio
+
+Application de présentation type Canva, 100 % statique (aucune dépendance, aucun build) : ouvrez `index.html` dans un navigateur et c'est parti.
+
+## Lancer
+
+- **En local** : double-cliquez sur `index.html`, ou servez le dossier :
+  ```bash
+  python3 -m http.server 8123
+  # puis http://localhost:8123
+  ```
+- **En ligne** : hébergez les 3 fichiers sur n'importe quel service statique (GitHub Pages, Netlify, etc.).
+
+## Fonctionnalités
+
+- **Éditeur** : titres, textes, formes (rectangle, ellipse, triangle, étoile…), images
+- **Modèles de mise en page** : Titre, Titre + texte, Deux colonnes, Citation, Image pleine page, Vierge
+- **6 thèmes de couleurs** : Aurore, Océan, Forêt, Coucher, Graphite, Lumineux
+- **Édition de texte** : double-clic sur un texte pour l'éditer, Entrée ou Échap pour valider
+- **Manipulation** : glisser pour déplacer, poignées pour redimensionner, Alt + glisser pour dupliquer, flèches pour ajuster au pixel (Maj + flèches = pas de 10)
+- **Calques** : passer un élément à l'arrière-plan / premier plan
+- **Diapositives** : ajout, duplication, suppression, réordonnancement par glisser-déposer des miniatures
+- **Transitions** : fondu, glissement, zoom… configurables par diapositive
+- **Mode présentation** : plein écran, navigation flèches / Espace / clic
+- **Export PNG** de la diapositive courante
+- **Undo / redo** illimité (Ctrl+Z / Ctrl+Y), historique persisté
+- **Sauvegarde automatique** dans le navigateur (localStorage) + export/import du document en JSON
+
+## Raccourcis
+
+| Raccourci | Action |
+|---|---|
+| Ctrl+Z / Ctrl+Y | Annuler / rétablir |
+| Ctrl+D | Dupliquer la sélection |
+| Suppr | Supprimer la sélection |
+| Flèches (+ Maj) | Déplacer de 1 px (10 px) |
+| Entrée / Échap | Valider / quitter l'édition de texte |
+| F5 | Lancer / quitter la présentation |
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `index.html` | Structure et barre d'outils |
+| `styles.css` | Mise en forme de l'éditeur et du mode présentation |
+| `app.js` | Logique complète (document, rendu, historique, export) |

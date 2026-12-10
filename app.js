@@ -1,0 +1,1337 @@
+'use strict';
+
+const SLIDE_W = 960;
+const SLIDE_H = 540;
+const MIN_SIZE = 12;
+const STORAGE_KEY = 'diapos-doc-v1';
+const THUMB_W = 186;
+
+const FONT_OPTIONS = ['Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Trebuchet MS', 'Impact', 'sans-serif'];
+
+const TRANSITIONS = [
+  ['none', 'Aucune'],
+  ['fade', 'Fondu'],
+  ['slide-left', 'Glissement gauche'],
+  ['slide-up', 'Glissement haut'],
+  ['zoom', 'Zoom'],
+];
+
+const THEMES = [
+  { name: 'Aurore', bg: '#1d1130', text: '#f4eefe', accent: '#8b5cf6', accent2: '#f59e0b' },
+  { name: 'Océan', bg: '#0c2431', text: '#e6f4fa', accent: '#22b8cf', accent2: '#f6c344' },
+  { name: 'Forêt', bg: '#12291b', text: '#eaf6ee', accent: '#34c98e', accent2: '#e8b04b' },
+  { name: 'Coucher', bg: '#2d0f1e', text: '#fdeef4', accent: '#f43f5e', accent2: '#fb923c' },
+  { name: 'Graphite', bg: '#17181c', text: '#eef0f4', accent: '#8e95a5', accent2: '#d0d6e2' },
+  { name: 'Lumineux', bg: '#f7f4ec', text: '#26221c', accent: '#7c5cd6', accent2: '#e05c7a' },
+];
+
+let activeTheme = THEMES[0];
+
+const TEMPLATES = [
+  { name: 'Titre', build: (t) => ({ background: t.bg, elements: [
+    shape('rect', 96, 210, 96, 10, t.accent),
+    text('Un titre percutant', 96, 240, 768, 90, t.text, 'Georgia', 56, true),
+    text('Sous-titre ou accroche en une phrase', 96, 340, 640, 50, t.text, 'Arial', 22, false, .75),
+  ] }) },
+  { name: 'Titre + texte', build: (t) => ({ background: t.bg, elements: [
+    text('Titre de section', 96, 80, 640, 70, t.text, 'Georgia', 40, true),
+    shape('rect', 96, 158, 72, 6, t.accent),
+    text('Votre contenu ici.\nDouble-cliquez pour le modifier.\nChaque élément reste déplaçable.', 96, 210, 620, 220, t.text, 'Arial', 24, false, .9),
+    shape('ellipse', 700, 300, 170, 170, t.accent2),
+  ] }) },
+  { name: 'Deux colonnes', build: (t) => ({ background: t.bg, elements: [
+    text('Comparatif', 96, 80, 500, 60, t.text, 'Georgia', 40, true),
+    shape('rect', 96, 150, 76, 6, t.accent),
+    text('Colonne A\n— Point clé\n— Point clé\n— Point clé', 96, 210, 330, 220, t.text, 'Arial', 22, false, .9),
+    text('Colonne B\n— Point clé\n— Point clé\n— Point clé', 530, 210, 330, 220, t.text, 'Arial', 22, false, .9),
+    shape('rect', 477, 210, 3, 210, t.accent2),
+  ] }) },
+  { name: 'Citation', build: (t) => ({ background: t.bg, elements: [
+    shape('ellipse', 100, 96, 64, 64, t.accent),
+    text('« Une idée vaut mieux quand elle est bien présentée. »', 130, 190, 700, 170, t.text, 'Georgia', 40, false, 1, true),
+    text('— Auteur, fonction', 130, 380, 400, 40, t.text, 'Arial', 20, false, .7),
+  ] }) },
+  { name: 'Chiffre clé', build: (t) => ({ background: t.bg, elements: [
+    shape('rect', 96, 96, 120, 10, t.accent2),
+    text('98 %', 96, 140, 500, 150, t.accent, 'Impact', 110, false),
+    text('de satisfaction après la présentation', 96, 310, 460, 60, t.text, 'Arial', 24, false, .85),
+    shape('ellipse', 640, 170, 240, 240, t.accent),
+    shape('ellipse', 700, 110, 120, 120, t.accent2),
+  ] }) },
+  { name: 'Vierge', build: (t) => ({ background: t.bg, elements: [] }) },
+];
+
+function text(content, x, y, w, h, color, fontFamily, fontSize, bold, opacity, italic) {
+  return { id: uid(), type: 'text', x, y, w, h, rotation: 0, opacity: opacity === undefined ? 1 : opacity, text: content, fontFamily, fontSize, color, bold: Boolean(bold), italic: Boolean(italic), underline: false, align: 'left' };
+}
+
+function shape(type, x, y, w, h, fill) {
+  return { id: uid(), type, x, y, w, h, rotation: 0, opacity: 1, fill, stroke: '', strokeWidth: 0, borderRadius: 10 };
+}
+
+const ELEMENT_DEFAULTS = {
+  text: () => ({
+    x: 300, y: 230, w: 360, h: 80, rotation: 0, opacity: 1,
+    text: 'Votre texte', fontFamily: 'Arial', fontSize: 32,
+    color: '#1d1130', bold: false, italic: false, underline: false, align: 'left',
+  }),
+  rect: () => ({ x: 360, y: 190, w: 240, h: 160, rotation: 0, opacity: 1, fill: '#8b5cf6', stroke: '#3b2a63', strokeWidth: 0, borderRadius: 10 }),
+  ellipse: () => ({ x: 370, y: 160, w: 220, h: 220, rotation: 0, opacity: 1, fill: '#f59e0b', stroke: '#7c4a03', strokeWidth: 0 }),
+  triangle: () => ({ x: 380, y: 170, w: 200, h: 200, rotation: 0, opacity: 1, fill: '#10b981', stroke: '#065f46', strokeWidth: 0 }),
+  star: () => ({ x: 380, y: 170, w: 200, h: 200, rotation: 0, opacity: 1, fill: '#f43f5e', stroke: '#881337', strokeWidth: 0 }),
+  image: () => ({ x: 300, y: 135, w: 360, h: 270, rotation: 0, opacity: 1, src: '', fit: 'cover' }),
+};
+
+const SHAPE_TYPES = new Set(['rect', 'ellipse', 'triangle', 'star']);
+
+let doc = null;
+let current = 0;
+let selectedId = null;
+let editingTextId = null;
+let lastTextClick = { id: null, time: 0, x: 0, y: 0 };
+let viewScale = 1;
+let history = [];
+let historyIndex = -1;
+let drag = null;
+let pendingImageReplace = null;
+let presentIndex = 0;
+let idCounter = 0;
+
+const $ = (selector) => document.querySelector(selector);
+
+function uid() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return window.crypto.randomUUID();
+  }
+  idCounter += 1;
+  return 'id-' + Date.now() + '-' + idCounter;
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function deepClone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function defaultDoc() {
+  return {
+    title: 'Présentation sans titre',
+    slides: [
+      {
+        id: uid(),
+        background: '#ffffff',
+        transition: 'none',
+        elements: [
+          { id: uid(), type: 'rect', x: 96, y: 96, w: 96, h: 10, rotation: 0, opacity: 1, fill: '#8b5cf6', stroke: '#3b2a63', strokeWidth: 0, borderRadius: 5 },
+          { id: uid(), type: 'text', x: 96, y: 150, w: 760, h: 100, rotation: 0, opacity: 1, text: 'Votre présentation', fontFamily: 'Georgia', fontSize: 64, color: '#1d1130', bold: true, italic: false, underline: false, align: 'left' },
+          { id: uid(), type: 'text', x: 96, y: 268, w: 640, h: 60, rotation: 0, opacity: 1, text: 'Double-cliquez pour modifier ce texte.\nInsérez des formes et des images depuis la barre du haut.', fontFamily: 'Arial', fontSize: 20, color: '#6b5f85', bold: false, italic: false, underline: false, align: 'left' },
+        ],
+      },
+      {
+        id: uid(),
+        background: '#1d1130',
+        transition: 'fade',
+        elements: [
+          { id: uid(), type: 'star', x: 96, y: 96, w: 120, h: 120, rotation: 0, opacity: 1, fill: '#f59e0b', stroke: '', strokeWidth: 0 },
+          { id: uid(), type: 'text', x: 96, y: 240, w: 700, h: 70, rotation: 0, opacity: 1, text: 'Deuxième diapositive', fontFamily: 'Arial', fontSize: 44, color: '#ffffff', bold: true, italic: false, underline: false, align: 'left' },
+          { id: uid(), type: 'ellipse', x: 700, y: 330, w: 160, h: 160, rotation: 0, opacity: .9, fill: '#8b5cf6', stroke: '', strokeWidth: 0 },
+        ],
+      },
+    ],
+  };
+}
+
+function currentSlide() {
+  return doc.slides[current];
+}
+
+function findElement(id) {
+  return currentSlide().elements.find((el) => el.id === id) || null;
+}
+
+function saveDoc() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
+  } catch (err) {
+    toast("Impossible d'enregistrer localement (espace insuffisant).");
+  }
+}
+
+function loadDoc() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.slides) && parsed.slides.length > 0) {
+      return parsed;
+    }
+  } catch (err) {
+    return null;
+  }
+  return null;
+}
+
+function snapshot() {
+  return JSON.stringify(doc.slides);
+}
+
+function commit() {
+  history = history.slice(0, historyIndex + 1);
+  history.push(snapshot());
+  historyIndex = history.length - 1;
+  if (history.length > 60) {
+    history.shift();
+    historyIndex -= 1;
+  }
+  saveDoc();
+  updateUndoButtons();
+}
+
+function restore(index) {
+  doc.slides = JSON.parse(history[index]);
+  historyIndex = index;
+  current = clamp(current, 0, doc.slides.length - 1);
+  selectedId = null;
+  editingTextId = null;
+  renderAll();
+  saveDoc();
+}
+
+function undo() {
+  if (historyIndex > 0) restore(historyIndex - 1);
+}
+
+function redo() {
+  if (historyIndex < history.length - 1) restore(historyIndex + 1);
+}
+
+function updateUndoButtons() {
+  $('#btn-undo').disabled = historyIndex <= 0;
+  $('#btn-redo').disabled = historyIndex >= history.length - 1;
+}
+
+function renderElement(el, options) {
+  const div = document.createElement('div');
+  div.className = 'el' + (options.selected ? ' selected' : '');
+  div.dataset.id = el.id;
+  div.style.left = el.x + 'px';
+  div.style.top = el.y + 'px';
+  div.style.width = el.w + 'px';
+  div.style.height = el.h + 'px';
+  div.style.opacity = el.opacity;
+  if (el.rotation) div.style.transform = 'rotate(' + el.rotation + 'deg)';
+
+  if (el.type === 'text') {
+    const text = document.createElement('div');
+    text.className = 'el-text';
+    text.textContent = el.text;
+    text.style.fontFamily = el.fontFamily;
+    text.style.fontSize = el.fontSize + 'px';
+    text.style.color = el.color;
+    text.style.fontWeight = el.bold ? '700' : '400';
+    text.style.fontStyle = el.italic ? 'italic' : 'normal';
+    text.style.textDecoration = el.underline ? 'underline' : 'none';
+    text.style.textAlign = el.align;
+    div.appendChild(text);
+    text.addEventListener('blur', () => finishTextEdit(div, el.id));
+    text.addEventListener('keydown', (event) => {
+      if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Escape') {
+        event.preventDefault();
+        text.blur();
+      }
+    });
+  } else if (SHAPE_TYPES.has(el.type)) {
+    div.appendChild(buildShapeSvg(el));
+  } else if (el.type === 'image') {
+    const img = document.createElement('img');
+    img.src = el.src;
+    img.style.objectFit = el.fit || 'cover';
+    img.draggable = false;
+    div.appendChild(img);
+  }
+
+  if (options.selected) {
+    for (const dir of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
+      const handle = document.createElement('div');
+      handle.className = 'handle ' + dir;
+      handle.dataset.dir = dir;
+      div.appendChild(handle);
+    }
+  }
+  return div;
+}
+
+function buildShapeSvg(el) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', '100%');
+  svg.setAttribute('viewBox', '0 0 ' + Math.max(el.w, 1) + ' ' + Math.max(el.h, 1));
+
+  const stroke = el.strokeWidth > 0 && el.stroke ? el.stroke : 'none';
+  const halfStroke = el.strokeWidth > 0 ? el.strokeWidth / 2 : 0;
+  let shape;
+  if (el.type === 'rect') {
+    shape = document.createElementNS(NS, 'rect');
+    shape.setAttribute('x', halfStroke);
+    shape.setAttribute('y', halfStroke);
+    shape.setAttribute('width', Math.max(el.w - el.strokeWidth, 1));
+    shape.setAttribute('height', Math.max(el.h - el.strokeWidth, 1));
+    shape.setAttribute('rx', clamp(el.borderRadius || 0, 0, Math.min(el.w, el.h) / 2));
+  } else if (el.type === 'ellipse') {
+    shape = document.createElementNS(NS, 'ellipse');
+    shape.setAttribute('cx', el.w / 2);
+    shape.setAttribute('cy', el.h / 2);
+    shape.setAttribute('rx', Math.max(el.w / 2 - halfStroke, 1));
+    shape.setAttribute('ry', Math.max(el.h / 2 - halfStroke, 1));
+  } else if (el.type === 'triangle') {
+    shape = document.createElementNS(NS, 'polygon');
+    shape.setAttribute('points', el.w / 2 + ',' + halfStroke + ' ' + (el.w - halfStroke) + ',' + (el.h - halfStroke) + ' ' + halfStroke + ',' + (el.h - halfStroke));
+  } else {
+    shape = document.createElementNS(NS, 'polygon');
+    shape.setAttribute('points', starPoints(el.w, el.h));
+  }
+  shape.setAttribute('fill', el.fill || 'none');
+  shape.setAttribute('stroke', stroke);
+  shape.setAttribute('stroke-width', stroke === 'none' ? 0 : el.strokeWidth);
+  svg.appendChild(shape);
+  return svg;
+}
+
+function starPoints(w, h) {
+  const points = [];
+  const cx = w / 2;
+  const cy = h / 2;
+  const outer = 0.48;
+  const inner = 0.2;
+  for (let i = 0; i < 10; i += 1) {
+    const angle = -Math.PI / 2 + i * (Math.PI / 5);
+    const radius = i % 2 === 0 ? outer : inner;
+    points.push((cx + radius * w * Math.cos(angle)).toFixed(2) + ',' + (cy + radius * h * Math.sin(angle)).toFixed(2));
+  }
+  return points.join(' ');
+}
+
+function renderSlideInto(container, slide, interactive) {
+  container.innerHTML = '';
+  container.style.background = slide.background;
+  for (const el of slide.elements) {
+    container.appendChild(renderElement(el, {
+      interactive,
+      selected: interactive && el.id === selectedId,
+    }));
+  }
+}
+
+function renderSlide() {
+  renderSlideInto($('#slide'), currentSlide(), true);
+}
+
+function renderThumbs() {
+  const holder = $('#thumbs');
+  holder.innerHTML = '';
+  const scale = THUMB_W / SLIDE_W;
+  doc.slides.forEach((slide, index) => {
+    const thumb = document.createElement('div');
+    thumb.className = 'thumb' + (index === current ? ' active' : '');
+    thumb.dataset.index = String(index);
+    thumb.draggable = true;
+
+    const canvas = document.createElement('div');
+    canvas.className = 'thumb-canvas';
+    const inner = document.createElement('div');
+    inner.className = 'thumb-inner';
+    inner.style.transform = 'scale(' + scale + ')';
+    renderSlideInto(inner, slide, false);
+    canvas.appendChild(inner);
+    thumb.appendChild(canvas);
+
+    const label = document.createElement('span');
+    label.className = 'thumb-index';
+    label.textContent = String(index + 1);
+    thumb.appendChild(label);
+
+    const bar = document.createElement('div');
+    bar.className = 'thumb-bar';
+    const dup = document.createElement('button');
+    dup.textContent = '⧉';
+    dup.title = 'Dupliquer';
+    dup.addEventListener('pointerdown', (event) => event.stopPropagation());
+    dup.addEventListener('click', (event) => {
+      event.stopPropagation();
+      duplicateSlide(index);
+    });
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.title = 'Supprimer';
+    del.addEventListener('pointerdown', (event) => event.stopPropagation());
+    del.addEventListener('click', (event) => {
+      event.stopPropagation();
+      deleteSlide(index);
+    });
+    bar.appendChild(dup);
+    bar.appendChild(del);
+    thumb.appendChild(bar);
+
+    thumb.addEventListener('click', () => goToSlide(index));
+    thumb.addEventListener('dragstart', (event) => {
+      event.dataTransfer.setData('text/plain', String(index));
+    });
+    thumb.addEventListener('dragover', (event) => event.preventDefault());
+    thumb.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const from = Number(event.dataTransfer.getData('text/plain'));
+      if (!Number.isNaN(from) && from !== index) moveSlide(from, index);
+    });
+
+    holder.appendChild(thumb);
+  });
+}
+
+function goToSlide(index) {
+  current = clamp(index, 0, doc.slides.length - 1);
+  selectedId = null;
+  editingTextId = null;
+  renderSlide();
+  renderThumbs();
+  renderProps();
+}
+
+function addSlide() {
+  doc.slides.splice(current + 1, 0, { id: uid(), background: '#ffffff', transition: 'none', elements: [] });
+  commit();
+  goToSlide(current + 1);
+}
+
+function duplicateSlide(index) {
+  const copy = deepClone(doc.slides[index]);
+  copy.id = uid();
+  copy.elements.forEach((el) => { el.id = uid(); });
+  doc.slides.splice(index + 1, 0, copy);
+  commit();
+  goToSlide(index + 1);
+}
+
+function deleteSlide(index) {
+  if (doc.slides.length <= 1) {
+    toast('Impossible de supprimer la dernière diapositive.');
+    return;
+  }
+  doc.slides.splice(index, 1);
+  commit();
+  goToSlide(Math.min(index, doc.slides.length - 1));
+}
+
+function moveSlide(from, to) {
+  const [slide] = doc.slides.splice(from, 1);
+  doc.slides.splice(to, 0, slide);
+  commit();
+  goToSlide(to);
+}
+
+function addElement(type, extra) {
+  if (!ELEMENT_DEFAULTS[type]) return;
+  if (type === 'image' && !(extra && extra.src)) return;
+  const el = Object.assign(ELEMENT_DEFAULTS[type](), extra || {});
+  el.type = type;
+  el.id = uid();
+  const jitter = (currentSlide().elements.length % 5) * 16;
+  el.x = clamp(el.x + jitter, 0, SLIDE_W - MIN_SIZE);
+  el.y = clamp(el.y + jitter, 0, SLIDE_H - MIN_SIZE);
+  currentSlide().elements.push(el);
+  selectedId = el.id;
+  commit();
+  renderSlide();
+  renderProps();
+}
+
+function duplicateSelected() {
+  const el = findElement(selectedId);
+  if (!el) return;
+  selectedId = cloneElement(el, 24, 24).id;
+  commit();
+  renderSlide();
+  renderProps();
+}
+
+function deleteSelected() {
+  const el = findElement(selectedId);
+  if (!el) return;
+  const elements = currentSlide().elements;
+  elements.splice(elements.indexOf(el), 1);
+  selectedId = null;
+  commit();
+  renderSlide();
+  renderProps();
+}
+
+function patchElement(id, patch, options) {
+  const el = findElement(id);
+  if (!el) return;
+  Object.assign(el, patch);
+  saveDoc();
+  renderSlide();
+  if (!options || !options.skipProps) renderProps();
+  if (options && options.commit) commit();
+}
+
+function reorderElement(id, offset) {
+  const elements = currentSlide().elements;
+  const index = elements.findIndex((el) => el.id === id);
+  if (index < 0) return;
+  const target = clamp(index + offset, 0, elements.length - 1);
+  if (target === index) return;
+  const [el] = elements.splice(index, 1);
+  elements.splice(target, 0, el);
+  commit();
+  renderSlide();
+}
+
+function centerElement(el, axis) {
+  if (axis === 'h') patchElement(el.id, { x: Math.round((SLIDE_W - el.w) / 2) }, { commit: true });
+  else patchElement(el.id, { y: Math.round((SLIDE_H - el.h) / 2) }, { commit: true });
+}
+
+function cloneElement(el, dx, dy) {
+  const copy = deepClone(el);
+  copy.id = uid();
+  copy.x += dx;
+  copy.y += dy;
+  currentSlide().elements.push(copy);
+  return copy;
+}
+
+function select(id) {
+  if (selectedId === id) return;
+  selectedId = id;
+  renderSlide();
+  renderProps();
+}
+
+function startDrag(el, event, mode, dir) {
+  drag = {
+    mode,
+    dir,
+    id: el.id,
+    startX: event.clientX,
+    startY: event.clientY,
+    orig: { x: el.x, y: el.y, w: el.w, h: el.h },
+  };
+}
+
+function applyDrag(event) {
+  if (!drag) return;
+  const el = findElement(drag.id);
+  if (!el) return;
+  const dx = (event.clientX - drag.startX) / viewScale;
+  const dy = (event.clientY - drag.startY) / viewScale;
+  const o = drag.orig;
+  if (drag.mode === 'move') {
+    el.x = clamp(Math.round(o.x + dx), -el.w + MIN_SIZE, SLIDE_W - MIN_SIZE);
+    el.y = clamp(Math.round(o.y + dy), -el.h + MIN_SIZE, SLIDE_H - MIN_SIZE);
+  } else {
+    let { x, y, w, h } = o;
+    if (drag.dir.includes('e')) w = o.w + dx;
+    if (drag.dir.includes('s')) h = o.h + dy;
+    if (drag.dir.includes('w')) { w = o.w - dx; x = o.x + dx; }
+    if (drag.dir.includes('n')) { h = o.h - dy; y = o.y + dy; }
+    if (w < MIN_SIZE) { if (drag.dir.includes('w')) x = o.x + o.w - MIN_SIZE; w = MIN_SIZE; }
+    if (h < MIN_SIZE) { if (drag.dir.includes('n')) y = o.y + o.h - MIN_SIZE; h = MIN_SIZE; }
+    el.x = Math.round(x);
+    el.y = Math.round(y);
+    el.w = Math.round(w);
+    el.h = Math.round(h);
+  }
+  const node = $('#slide').querySelector('[data-id="' + el.id + '"]');
+  if (node) {
+    node.style.left = el.x + 'px';
+    node.style.top = el.y + 'px';
+    node.style.width = el.w + 'px';
+    node.style.height = el.h + 'px';
+    if (SHAPE_TYPES.has(el.type)) {
+      node.replaceChild(buildShapeSvg(el), node.querySelector('svg'));
+    }
+  }
+}
+
+function endDrag() {
+  if (!drag) return;
+  drag = null;
+  commit();
+  renderSlide();
+  renderProps();
+}
+
+function startTextEdit(node, id) {
+  editingTextId = id;
+  const el = findElement(id);
+  if (!el) return;
+  node.contentEditable = 'true';
+  node.classList.add('editing');
+  node.focus();
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  range.collapse(false);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function finishTextEdit(node, id) {
+  if (editingTextId !== id) return;
+  const el = findElement(id);
+  editingTextId = null;
+  node.contentEditable = 'false';
+  node.classList.remove('editing');
+  if (el) {
+    const text = node.innerText.replace(/\n+$/, '');
+    if (text !== el.text) {
+      patchElement(id, { text }, { skipProps: true, commit: true });
+      return;
+    }
+  }
+  saveDoc();
+}
+
+function onSlidePointerDown(event) {
+  if (event.button !== 0) return;
+  const handle = event.target.closest('.handle');
+  if (handle) {
+    const elDiv = handle.closest('.el');
+    const el = findElement(elDiv.dataset.id);
+    select(el.id);
+    startDrag(el, event, 'resize', handle.dataset.dir);
+    return;
+  }
+  const elDiv = event.target.closest('.el');
+  if (elDiv) {
+    const id = elDiv.dataset.id;
+    if (editingTextId === id) return;
+    let el = findElement(id);
+    if (!el) return;
+    if (el.type === 'text') {
+      const now = Date.now();
+      const dist = Math.hypot(event.clientX - lastTextClick.x, event.clientY - lastTextClick.y);
+      if (lastTextClick.id === id && now - lastTextClick.time < 400 && dist < 5) {
+        lastTextClick = { id: null, time: 0, x: 0, y: 0 };
+        startTextEdit(elDiv.querySelector('.el-text'), el.id);
+        return;
+      }
+      lastTextClick = { id, time: now, x: event.clientX, y: event.clientY };
+    }
+    if (event.altKey) {
+      el = findElement(cloneElement(el, 0, 0).id);
+      selectedId = el.id;
+      renderSlide();
+      renderProps();
+    } else {
+      select(id);
+    }
+    startDrag(el, event, 'move');
+    return;
+  }
+  select(null);
+}
+
+function fitCanvas() {
+  const editor = $('#editor');
+  const wrap = $('#canvas-wrap');
+  const availableWidth = editor.clientWidth - 48;
+  const availableHeight = editor.clientHeight - 48;
+  viewScale = Math.min(1, availableWidth / SLIDE_W, availableHeight / SLIDE_H);
+  viewScale = Math.max(viewScale, 0.1);
+  $('#slide').style.transform = 'scale(' + viewScale + ')';
+  wrap.style.width = SLIDE_W * viewScale + 'px';
+  wrap.style.height = SLIDE_H * viewScale + 'px';
+}
+
+function renderProps() {
+  const holder = $('#props');
+  holder.innerHTML = '';
+  const el = findElement(selectedId);
+
+  if (!el) {
+    const slide = currentSlide();
+    holder.appendChild(propGroup('Diapositive', [
+      colorRow('Fond', slide.background, (value) => {
+        currentSlide().background = value;
+        saveDoc();
+        renderSlide();
+        renderThumbs();
+      }, () => commit()),
+      selectRow('Transition', slide.transition || 'none', TRANSITIONS.map(([value, label]) => [value, label]), (value) => {
+        currentSlide().transition = value;
+        saveDoc();
+      }),
+    ]));
+    holder.appendChild(propGroup('Modèles', [chipGrid(TEMPLATES.map((template) => ({
+      label: template.name,
+      onClick: () => applyTemplate(template),
+    })))]));
+    holder.appendChild(propGroup('Thème', [chipGrid(THEMES.map((theme) => ({
+      label: theme.name,
+      colors: [theme.bg, theme.accent, theme.accent2],
+      onClick: () => applyTheme(theme),
+    })))]));
+    holder.appendChild(propGroup('Aide', [
+      htmlRow('<p class="hint">Sélectionnez un élément sur la diapositive pour éditer ses propriétés.<br><br>Alt + glisser duplique un élément. Double-clic : éditer un texte.<br><br>Glissez-déposez les miniatures pour réordonner les diapositives.</p>'),
+    ]));
+    return;
+  }
+
+  holder.appendChild(propGroup('Position & taille', [
+    numberRow('X', el.x, (value) => patchElement(el.id, { x: value })),
+    numberRow('Y', el.y, (value) => patchElement(el.id, { y: value })),
+    numberRow('Largeur', el.w, (value) => patchElement(el.id, { w: value })),
+    numberRow('Hauteur', el.h, (value) => patchElement(el.id, { h: value })),
+    numberRow('Rotation', el.rotation, (value) => patchElement(el.id, { rotation: value }), 0, 359),
+    rangeRow('Opacité', el.opacity, 0, 1, 0.05, (value) => patchElement(el.id, { opacity: value }), () => commit()),
+  ]));
+
+  if (el.type === 'text') {
+    holder.appendChild(propGroup('Texte', [
+      textareaRow('Contenu', el.text, (value) => patchElement(el.id, { text: value }), () => commit()),
+      selectRow('Police', el.fontFamily, FONT_OPTIONS, (value) => patchElement(el.id, { fontFamily: value }, { commit: true })),
+      numberRow('Taille', el.fontSize, (value) => patchElement(el.id, { fontSize: value }), 6, 300),
+      colorRow('Couleur', el.color, (value) => patchElement(el.id, { color: value }), () => commit()),
+      selectRow('Alignement', el.align, ['left', 'center', 'right'], (value) => patchElement(el.id, { align: value }, { commit: true })),
+      checkRow([
+        ['Gras', el.bold, (value) => patchElement(el.id, { bold: value }, { commit: true })],
+        ['Italique', el.italic, (value) => patchElement(el.id, { italic: value }, { commit: true })],
+        ['Souligné', el.underline, (value) => patchElement(el.id, { underline: value }, { commit: true })],
+      ]),
+    ]));
+  } else if (SHAPE_TYPES.has(el.type)) {
+    const rows = [
+      colorRow('Remplissage', el.fill, (value) => patchElement(el.id, { fill: value }), () => commit()),
+      colorRow('Contour', el.stroke, (value) => patchElement(el.id, { stroke: value }), () => commit()),
+      numberRow('Contour px', el.strokeWidth, (value) => patchElement(el.id, { strokeWidth: value }), 0, 60),
+    ];
+    if (el.type === 'rect') {
+      rows.push(rangeRow('Arrondi', el.borderRadius, 0, 120, 1, (value) => patchElement(el.id, { borderRadius: value }), () => commit()));
+    }
+    holder.appendChild(propGroup('Forme', rows));
+  } else if (el.type === 'image') {
+    holder.appendChild(propGroup('Image', [
+      selectRow('Cadrage', el.fit, ['cover', 'contain', 'fill'], (value) => patchElement(el.id, { fit: value }, { commit: true })),
+    ]));
+    const group = propGroup('Remplacer', [htmlRow('<p class="hint">Chargez une image depuis votre ordinateur.</p>')]);
+    const row = document.createElement('div');
+    row.className = 'prop-actions';
+    const btn = document.createElement('button');
+    btn.textContent = 'Choisir une image…';
+    btn.addEventListener('click', () => {
+      pendingImageReplace = el.id;
+      $('#file-image').click();
+    });
+    row.appendChild(btn);
+    group.appendChild(row);
+    holder.appendChild(group);
+  }
+
+  holder.appendChild(propGroup('Alignement', [
+    actionRow([
+      ['Centrer H', () => centerElement(el, 'h')],
+      ['Centrer V', () => centerElement(el, 'v')],
+    ]),
+  ]));
+
+  holder.appendChild(propGroup('Calques', [
+    actionRow([
+      ['Premier plan', () => reorderElement(el.id, 9999)],
+      ['Avancer', () => reorderElement(el.id, 1)],
+    ]),
+    actionRow([
+      ['Reculer', () => reorderElement(el.id, -1)],
+      ['Arrière-plan', () => reorderElement(el.id, -9999)],
+    ]),
+  ]));
+
+  holder.appendChild(propGroup('Actions', [
+    actionRow([
+      ['Dupliquer', duplicateSelected],
+      ['Supprimer', deleteSelected, 'danger'],
+    ]),
+  ]));
+}
+
+function propGroup(title, rows) {
+  const group = document.createElement('div');
+  group.className = 'prop-group';
+  const heading = document.createElement('h4');
+  heading.textContent = title;
+  group.appendChild(heading);
+  rows.forEach((row) => group.appendChild(row));
+  return group;
+}
+
+function propRow(labelText, control) {
+  const row = document.createElement('div');
+  row.className = 'prop-row';
+  const label = document.createElement('label');
+  label.textContent = labelText;
+  row.appendChild(label);
+  row.appendChild(control);
+  return row;
+}
+
+function numberRow(label, value, onChange, min, max) {
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.value = value;
+  if (min !== undefined) input.min = String(min);
+  if (max !== undefined) input.max = String(max);
+  input.addEventListener('input', () => {
+    const parsed = Number(input.value);
+    if (!Number.isNaN(parsed)) onChange(parsed);
+  });
+  input.addEventListener('change', () => {
+    const parsed = Number(input.value);
+    if (!Number.isNaN(parsed)) {
+      input.value = parsed;
+      onChange(parsed);
+    }
+    commit();
+  });
+  return propRow(label, input);
+}
+
+function rangeRow(label, value, min, max, step, onInput, onChange) {
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.min = String(min);
+  input.max = String(max);
+  input.step = String(step);
+  input.value = String(value);
+  input.addEventListener('input', () => onInput(Number(input.value)));
+  if (onChange) input.addEventListener('change', () => onChange());
+  return propRow(label, input);
+}
+
+function colorRow(label, value, onInput, onChange) {
+  const input = document.createElement('input');
+  input.type = 'color';
+  input.value = normalizeColor(value);
+  input.addEventListener('input', () => onInput(input.value));
+  if (onChange) input.addEventListener('change', () => onChange());
+  return propRow(label, input);
+}
+
+function normalizeColor(value) {
+  return /^#[0-9a-fA-F]{6}$/.test(value || '') ? value : '#000000';
+}
+
+function selectRow(label, value, options, onChange) {
+  const input = document.createElement('select');
+  options.forEach((option) => {
+    const el = document.createElement('option');
+    const pair = Array.isArray(option);
+    el.value = pair ? option[0] : option;
+    el.textContent = pair ? option[1] : option;
+    if (el.value === value) el.selected = true;
+    input.appendChild(el);
+  });
+  input.addEventListener('change', () => onChange(input.value));
+  return propRow(label, input);
+}
+
+function chipGrid(definitions) {
+  const grid = document.createElement('div');
+  grid.className = 'chip-grid';
+  definitions.forEach(({ label, colors, onClick }) => {
+    const chip = document.createElement('button');
+    chip.className = 'chip';
+    chip.title = label;
+    if (colors) {
+      const swatch = document.createElement('span');
+      swatch.className = 'chip-swatch';
+      swatch.style.background = 'linear-gradient(135deg, ' + colors.join(' 45%, ') + ' 55%)';
+      chip.appendChild(swatch);
+      const name = document.createElement('span');
+      name.textContent = label;
+      chip.appendChild(name);
+    } else {
+      chip.textContent = label;
+    }
+    chip.addEventListener('click', onClick);
+    grid.appendChild(chip);
+  });
+  return grid;
+}
+
+function applyTemplate(template) {
+  const built = template.build(activeTheme);
+  const slide = currentSlide();
+  slide.background = built.background;
+  slide.elements = built.elements;
+  selectedId = null;
+  commit();
+  renderSlide();
+  renderThumbs();
+  renderProps();
+  toast('Modèle « ' + template.name + ' » appliqué (Ctrl+Z pour annuler).');
+}
+
+function applyTheme(theme) {
+  activeTheme = theme;
+  const slide = currentSlide();
+  slide.background = theme.bg;
+  let shapeIndex = 0;
+  slide.elements.forEach((el) => {
+    if (el.type === 'text') {
+      el.color = theme.text;
+    } else if (SHAPE_TYPES.has(el.type)) {
+      el.fill = shapeIndex % 2 === 0 ? theme.accent : theme.accent2;
+      el.stroke = '';
+      el.strokeWidth = 0;
+      shapeIndex += 1;
+    }
+  });
+  commit();
+  renderSlide();
+  renderThumbs();
+  renderProps();
+  toast('Thème « ' + theme.name + ' » appliqué.');
+}
+
+function textareaRow(label, value, onInput, onChange) {
+  const input = document.createElement('textarea');
+  input.value = value;
+  input.spellcheck = false;
+  input.addEventListener('input', () => onInput(input.value));
+  input.addEventListener('change', () => onChange());
+  return propRow(label, input);
+}
+
+function checkRow(definitions) {
+  const row = document.createElement('div');
+  row.className = 'prop-row check-row';
+  row.style.flexWrap = 'wrap';
+  definitions.forEach(([label, checked, onChange]) => {
+    const wrap = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = Boolean(checked);
+    input.addEventListener('change', () => onChange(input.checked));
+    wrap.appendChild(input);
+    wrap.appendChild(document.createTextNode(label));
+    row.appendChild(wrap);
+  });
+  return row;
+}
+
+function htmlRow(html) {
+  const row = document.createElement('div');
+  row.className = 'prop-row';
+  row.innerHTML = html;
+  return row;
+}
+
+function actionRow(definitions) {
+  const row = document.createElement('div');
+  row.className = 'prop-actions';
+  definitions.forEach(([label, onClick, className]) => {
+    const button = document.createElement('button');
+    button.textContent = label;
+    if (className) button.className = className;
+    button.addEventListener('click', onClick);
+    row.appendChild(button);
+  });
+  return row;
+}
+
+function present() {
+  presentIndex = current;
+  $('#present-overlay').hidden = false;
+  renderPresent();
+}
+
+function renderPresent() {
+  const stage = $('#present-stage');
+  stage.innerHTML = '';
+  const slide = doc.slides[presentIndex];
+  const scale = Math.min((window.innerWidth * 0.92) / SLIDE_W, (window.innerHeight * 0.92) / SLIDE_H);
+  const scaler = document.createElement('div');
+  scaler.style.width = SLIDE_W * scale + 'px';
+  scaler.style.height = SLIDE_H * scale + 'px';
+  const slideDiv = document.createElement('div');
+  slideDiv.className = 'present-slide' + (slide.transition && slide.transition !== 'none' ? ' tr-' + slide.transition : '');
+  renderSlideInto(slideDiv, slide, false);
+  slideDiv.style.transform = 'scale(' + scale + ')';
+  scaler.appendChild(slideDiv);
+  stage.style.width = SLIDE_W * scale + 'px';
+  stage.style.height = SLIDE_H * scale + 'px';
+  stage.appendChild(scaler);
+}
+
+function closePresent() {
+  $('#present-overlay').hidden = true;
+  $('#present-stage').innerHTML = '';
+  goToSlide(presentIndex);
+}
+
+function presentNext(offset) {
+  presentIndex = clamp(presentIndex + offset, 0, doc.slides.length - 1);
+  renderPresent();
+}
+
+function exportJson() {
+  const payload = JSON.stringify({ app: 'diapos', version: 1, doc }, null, 2);
+  const blob = new Blob([payload], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = (doc.title || 'presentation').replace(/[^\w\-àâäéèêëîïôöùûüç ]+/gi, '') + '.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+async function loadSlideImages(slide) {
+  const images = new Map();
+  await Promise.all(slide.elements.filter((el) => el.type === 'image' && el.src).map((el) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { images.set(el.id, img); resolve(); };
+    img.onerror = resolve;
+    img.src = el.src;
+  })));
+  return images;
+}
+
+function drawShapePath(ctx, el) {
+  ctx.beginPath();
+  if (el.type === 'rect') {
+    const radius = clamp(el.borderRadius || 0, 0, Math.min(el.w, el.h) / 2);
+    if (ctx.roundRect) ctx.roundRect(0, 0, el.w, el.h, radius);
+    else ctx.rect(0, 0, el.w, el.h);
+  } else if (el.type === 'ellipse') {
+    ctx.ellipse(el.w / 2, el.h / 2, el.w / 2, el.h / 2, 0, 0, Math.PI * 2);
+  } else if (el.type === 'triangle') {
+    ctx.moveTo(el.w / 2, 0);
+    ctx.lineTo(el.w, el.h);
+    ctx.lineTo(0, el.h);
+    ctx.closePath();
+  } else {
+    const points = starPoints(el.w, el.h).split(' ').map((pair) => pair.split(',').map(Number));
+    points.forEach(([px, py], index) => {
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+  }
+}
+
+function wrapTextLines(ctx, el) {
+  const lines = [];
+  el.text.split('\n').forEach((paragraph) => {
+    if (!paragraph) { lines.push(''); return; }
+    let line = '';
+    paragraph.split(' ').forEach((word) => {
+      const candidate = line ? line + ' ' + word : word;
+      if (ctx.measureText(candidate).width > el.w && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
+    });
+    lines.push(line);
+  });
+  return lines;
+}
+
+function drawTextElement(ctx, el) {
+  ctx.save();
+  ctx.font = (el.italic ? 'italic ' : '') + (el.bold ? '700 ' : '400 ') + el.fontSize + 'px ' + el.fontFamily;
+  ctx.fillStyle = el.color;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = el.align === 'center' ? 'center' : el.align === 'right' ? 'right' : 'left';
+  const x = el.align === 'center' ? el.w / 2 : el.align === 'right' ? el.w : 0;
+  const lineHeight = Math.round(el.fontSize * 1.25);
+  wrapTextLines(ctx, el).forEach((line, index) => {
+    const y = index * lineHeight;
+    ctx.fillText(line, x, y);
+    if (el.underline && line) {
+      const width = ctx.measureText(line).width;
+      const startX = el.align === 'center' ? x - width / 2 : el.align === 'right' ? x - width : x;
+      ctx.fillRect(startX, y + el.fontSize * 1.05, width, Math.max(el.fontSize / 16, 1));
+    }
+  });
+  ctx.restore();
+}
+
+async function renderSlideToCanvas(slide, scale) {
+  const images = await loadSlideImages(slide);
+  const canvas = document.createElement('canvas');
+  canvas.width = SLIDE_W * scale;
+  canvas.height = SLIDE_H * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.fillStyle = slide.background || '#ffffff';
+  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  for (const el of slide.elements) {
+    ctx.save();
+    ctx.globalAlpha = clamp(el.opacity, 0, 1);
+    ctx.translate(el.x + el.w / 2, el.y + el.h / 2);
+    if (el.rotation) ctx.rotate((el.rotation * Math.PI) / 180);
+    ctx.translate(-el.w / 2, -el.h / 2);
+    if (el.type === 'text') {
+      drawTextElement(ctx, el);
+    } else if (SHAPE_TYPES.has(el.type)) {
+      drawShapePath(ctx, el);
+      if (el.fill) { ctx.fillStyle = el.fill; ctx.fill(); }
+      if (el.strokeWidth > 0 && el.stroke) {
+        ctx.lineWidth = el.strokeWidth;
+        ctx.strokeStyle = el.stroke;
+        ctx.stroke();
+      }
+    } else if (el.type === 'image' && images.get(el.id)) {
+      const img = images.get(el.id);
+      const fit = el.fit || 'cover';
+      const ratioBox = el.w / el.h || 1;
+      if (fit === 'contain') {
+        const ratio = Math.min(el.w / img.width, el.h / img.height);
+        ctx.drawImage(img, (el.w - img.width * ratio) / 2, (el.h - img.height * ratio) / 2, img.width * ratio, img.height * ratio);
+      } else {
+        const ratioImg = img.width / img.height || 1;
+        let sx = 0; let sy = 0; let sw = img.width; let sh = img.height;
+        if (fit === 'cover' && ratioImg > ratioBox) {
+          sw = img.height * ratioBox;
+          sx = (img.width - sw) / 2;
+        } else if (fit === 'cover') {
+          sh = img.width / ratioBox;
+          sy = (img.height - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, el.w, el.h);
+      }
+    }
+    ctx.restore();
+  }
+  return canvas;
+}
+
+async function exportPng() {
+  const canvas = await renderSlideToCanvas(currentSlide(), 2);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) {
+    toast('Export impossible : la diapositive contient peut-\u00eatre une image externe.');
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = (doc.title || 'diapositive').replace(/[^\w\-\u00c0-\u017f ]+/gi, '') + '-diapo' + (current + 1) + '.png';
+  link.click();
+  URL.revokeObjectURL(link.href);
+  toast('Diapositive export\u00e9e en PNG.');
+}
+
+function importJson(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      const next = parsed && parsed.doc ? parsed.doc : parsed;
+      if (!next || !Array.isArray(next.slides) || next.slides.length === 0) {
+        throw new Error('format');
+      }
+      doc = next;
+      doc.title = doc.title || 'Présentation importée';
+      $('#doc-title').value = doc.title;
+      current = 0;
+      selectedId = null;
+      history = [snapshot()];
+      historyIndex = 0;
+      commit();
+      renderAll();
+      toast('Présentation importée.');
+    } catch (err) {
+      toast("Fichier invalide : ce n'est pas une présentation Diapos.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function printDoc() {
+  const area = $('#print-area');
+  area.innerHTML = '';
+  doc.slides.forEach((slide) => {
+    const page = document.createElement('div');
+    page.className = 'print-slide';
+    renderSlideInto(page, slide, false);
+    area.appendChild(page);
+  });
+  window.print();
+}
+
+function newDoc() {
+  if (!window.confirm('Démarrer une nouvelle présentation ? Le document actuel sera remplacé.')) return;
+  doc = defaultDoc();
+  $('#doc-title').value = doc.title;
+  current = 0;
+  selectedId = null;
+  history = [snapshot()];
+  historyIndex = 0;
+  commit();
+  renderAll();
+}
+
+function showToast(message, duration) {
+  const toastEl = $('#toast');
+  toastEl.textContent = message;
+  toastEl.hidden = false;
+  window.clearTimeout(showToast.timer);
+  showToast.timer = window.setTimeout(() => {
+    toastEl.hidden = true;
+  }, duration || 2600);
+}
+
+function toast(message, duration) {
+  showToast(message, duration);
+}
+
+function onImageFile(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (file.size > 4 * 1024 * 1024) {
+    toast('Image trop volumineuse (4 Mo maximum).');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (pendingImageReplace) {
+      patchElement(pendingImageReplace, { src: reader.result }, { commit: true });
+      pendingImageReplace = null;
+    } else {
+      const img = new Image();
+      img.onload = () => {
+        const ratio = img.width / img.height || 4 / 3;
+        const width = 360;
+        addElement('image', { src: reader.result, w: width, h: Math.round(width / ratio) });
+      };
+      img.src = reader.result;
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function onKeydown(event) {
+  const target = event.target;
+  const typing = target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+
+  if (!$('#present-overlay').hidden) {
+    if (event.key === 'Escape') closePresent();
+    else if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'PageDown') presentNext(1);
+    else if (event.key === 'ArrowLeft' || event.key === 'PageUp') presentNext(-1);
+    return;
+  }
+
+  if (typing) return;
+
+  const meta = event.ctrlKey || event.metaKey;
+  if (meta && event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    if (event.shiftKey) redo();
+    else undo();
+  } else if (meta && event.key.toLowerCase() === 'y') {
+    event.preventDefault();
+    redo();
+  } else if (meta && event.key.toLowerCase() === 'd') {
+    event.preventDefault();
+    duplicateSelected();
+  } else if (event.key === 'Delete' || event.key === 'Backspace') {
+    if (selectedId) {
+      event.preventDefault();
+      deleteSelected();
+    }
+  } else if (event.key === 'Escape') {
+    select(null);
+  } else if (event.key.startsWith('Arrow') && selectedId) {
+    event.preventDefault();
+    const el = findElement(selectedId);
+    if (!el) return;
+    const step = event.shiftKey ? 10 : 1;
+    const patch = {};
+    if (event.key === 'ArrowLeft') patch.x = el.x - step;
+    if (event.key === 'ArrowRight') patch.x = el.x + step;
+    if (event.key === 'ArrowUp') patch.y = el.y - step;
+    if (event.key === 'ArrowDown') patch.y = el.y + step;
+    patchElement(el.id, patch, { skipProps: true, commit: true });
+  }
+}
+
+function renderAll() {
+  $('#doc-title').value = doc.title;
+  renderThumbs();
+  renderSlide();
+  renderProps();
+  updateUndoButtons();
+  fitCanvas();
+}
+
+function bindEvents() {
+  const slide = $('#slide');
+  slide.addEventListener('pointerdown', onSlidePointerDown);
+  slide.addEventListener('dblclick', (event) => {
+    const elDiv = event.target.closest('.el');
+    if (!elDiv) return;
+    const el = findElement(elDiv.dataset.id);
+    if (!el || el.type !== 'text') return;
+    startTextEdit(elDiv.querySelector('.el-text'), el.id);
+  });
+
+  window.addEventListener('pointermove', (event) => {
+    if (drag) {
+      event.preventDefault();
+      applyDrag(event);
+    }
+  });
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('resize', fitCanvas);
+  document.addEventListener('keydown', onKeydown);
+
+  document.querySelectorAll('#toolbar [data-add]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.add === 'image') {
+        pendingImageReplace = null;
+        $('#file-image').click();
+      } else {
+        addElement(button.dataset.add);
+      }
+    });
+  });
+
+  $('#file-image').addEventListener('change', onImageFile);
+  $('#btn-add-slide').addEventListener('click', addSlide);
+  $('#btn-undo').addEventListener('click', undo);
+  $('#btn-redo').addEventListener('click', redo);
+  $('#btn-new').addEventListener('click', newDoc);
+  $('#btn-export').addEventListener('click', exportJson);
+  $('#btn-import').addEventListener('click', () => $('#file-import').click());
+  $('#file-import').addEventListener('change', (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (file) importJson(file);
+  });
+  $('#btn-print').addEventListener('click', printDoc);
+  $('#btn-png').addEventListener('click', exportPng);
+  $('#btn-present').addEventListener('click', present);
+  $('#present-overlay').addEventListener('click', (event) => {
+    if (event.target.id === 'present-overlay' || event.target.id === 'present-stage') presentNext(1);
+  });
+
+  $('#doc-title').addEventListener('input', () => {
+    doc.title = $('#doc-title').value;
+    saveDoc();
+  });
+}
+
+function init() {
+  doc = loadDoc() || defaultDoc();
+  history = [snapshot()];
+  historyIndex = 0;
+  bindEvents();
+  renderAll();
+}
+
+init();

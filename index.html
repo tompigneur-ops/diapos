@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diapos — éditeur de présentations</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">Diapos<span>studio</span></div>
+  <input id="doc-title" title="Titre de la présentation" value="Présentation sans titre" spellcheck="false">
+  <div class="top-actions">
+    <button id="btn-new" title="Nouvelle présentation">Nouveau</button>
+    <button id="btn-undo" title="Annuler (Ctrl+Z)">↶</button>
+    <button id="btn-redo" title="Rétablir (Ctrl+Y)">↷</button>
+    <button id="btn-import" title="Importer un .json">Importer</button>
+    <button id="btn-export" title="Exporter en .json">Exporter</button>
+    <button id="btn-png" title="Exporter la diapositive courante en PNG">PNG</button>
+    <button id="btn-print" title="Imprimer / Exporter en PDF">PDF</button>
+    <button id="btn-present" class="primary" title="Mode présentation">▶ Présenter</button>
+  </div>
+  <input type="file" id="file-import" accept="application/json,.json" hidden>
+</header>
+
+<div id="toolbar">
+  <span class="toolbar-label">Insérer</span>
+  <button data-add="text">T&nbsp; Texte</button>
+  <button data-add="rect">▭&nbsp; Rectangle</button>
+  <button data-add="ellipse">◯&nbsp; Ellipse</button>
+  <button data-add="triangle">△&nbsp; Triangle</button>
+  <button data-add="star">★&nbsp; Étoile</button>
+  <button data-add="image">🖼&nbsp; Image</button>
+  <span class="toolbar-hint">Double-clic : éditer un texte · Alt+glisser : dupliquer · Suppr : effacer · Ctrl+D : dupliquer · Ctrl+Z : annuler</span>
+  <input type="file" id="file-image" accept="image/*" hidden>
+</div>
+
+<main>
+  <aside id="slides-panel">
+    <div class="panel-head">Diapositives</div>
+    <div id="thumbs"></div>
+    <div class="panel-actions">
+      <button id="btn-add-slide">+ Diapositive</button>
+    </div>
+  </aside>
+
+  <section id="editor">
+    <div id="canvas-wrap">
+      <div id="slide" spellcheck="false"></div>
+    </div>
+  </section>
+
+  <aside id="props-panel">
+    <div class="panel-head">Propriétés</div>
+    <div id="props"></div>
+  </aside>
+</main>
+
+<div id="present-overlay" hidden>
+  <div id="present-stage"></div>
+  <div id="present-hint">← &nbsp;→ pour naviguer · Échap pour quitter</div>
+</div>
+
+<div id="print-area" aria-hidden="true"></div>
+<div id="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

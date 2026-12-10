@@ -451,3 +451,24 @@ aside {
     page-break-after: always;
   }
 }
+
+.snap-guide {
+  position: absolute;
+  display: none;
+  background: #ff4d6d;
+  box-shadow: 0 0 4px rgba(255, 77, 109, .8);
+  pointer-events: none;
+  z-index: 60;
+}
+
+.snap-guide.v {
+  width: 1px;
+  top: 0;
+  height: 100%;
+}
+
+.snap-guide.h {
+  height: 1px;
+  left: 0;
+  width: 100%;
+}

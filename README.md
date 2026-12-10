@@ -14,9 +14,14 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 ## Fonctionnalités
 
 - **Éditeur** : titres, textes, formes (rectangle, ellipse, triangle, étoile…), images
-- **Modèles de mise en page** : Titre, Titre + texte, Deux colonnes, Citation, Image pleine page, Vierge
+- **Modèles de mise en page** : Titre, Titre + texte, Deux colonnes, Citation, Chiffre clé, Compte rendu, Vierge
 - **6 thèmes de couleurs** : Aurore, Océan, Forêt, Coucher, Graphite, Lumineux
 - **Édition de texte** : double-clic sur un texte pour l'éditer, Entrée ou Échap pour valider
+- **Double-clic sur le fond** : crée une zone de texte à cet endroit, prête à taper
+- **Copier / couper / coller** : Ctrl+C, Ctrl+X, Ctrl+V (presse-papiers interne, collage décalé)
+- **Magnétisme** : les éléments s'aimantent aux bords et centres de la diapositive et des autres éléments, avec repères visuels
+- **Calques au clavier** : `[` recule, `]` avance l'élément sélectionné
+- **Images** : cadrage (couvrir / contenir / remplir) et coins arrondis réglables
 - **Manipulation** : glisser pour déplacer, poignées pour redimensionner, Alt + glisser pour dupliquer, flèches pour ajuster au pixel (Maj + flèches = pas de 10)
 - **Calques** : passer un élément à l'arrière-plan / premier plan
 - **Diapositives** : ajout, duplication, suppression, réordonnancement par glisser-déposer des miniatures
@@ -35,6 +40,9 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 | Suppr | Supprimer la sélection |
 | Flèches (+ Maj) | Déplacer de 1 px (10 px) |
 | Entrée / Échap | Valider / quitter l'édition de texte |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copier / couper / coller |
+| `[` / `]` | Reculer / avancer le calque |
+| Double-clic (fond) | Nouvelle zone de texte |
 | F5 | Lancer / quitter la présentation |
 
 ## Fichiers

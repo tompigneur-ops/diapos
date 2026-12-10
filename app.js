@@ -58,6 +58,15 @@ const TEMPLATES = [
     shape('ellipse', 640, 170, 240, 240, t.accent),
     shape('ellipse', 700, 110, 120, 120, t.accent2),
   ] }) },
+  { name: 'Compte rendu', build: (t) => ({ background: t.bg, elements: [
+    text('Compte rendu de réunion', 96, 72, 700, 60, t.text, 'Georgia', 38, true),
+    text('Date : __ / __ / ____   ·   Participants : ', 96, 140, 700, 36, t.text, 'Arial', 18, false, .7),
+    shape('rect', 96, 186, 250, 8, t.accent),
+    text('Ordre du jour\n— Sujet abordé\n— Sujet abordé', 96, 226, 380, 160, t.text, 'Arial', 21, false, .9),
+    text('Décisions\n— Décision prise\n— Décision prise', 530, 226, 330, 160, t.text, 'Arial', 21, false, .9),
+    shape('rect', 96, 412, 768, 2, t.accent2),
+    text('Actions   Qui ? Pour quand ?\n— Action 1\n— Action 2', 96, 434, 700, 80, t.text, 'Arial', 19, false, .8),
+  ] }) },
   { name: 'Vierge', build: (t) => ({ background: t.bg, elements: [] }) },
 ];
 
@@ -95,6 +104,8 @@ let historyIndex = -1;
 let drag = null;
 let pendingImageReplace = null;
 let presentIndex = 0;
+let clipboard = null;
+let pasteCount = 0;
 let idCounter = 0;
 
 const $ = (selector) => document.querySelector(selector);
@@ -245,6 +256,10 @@ function renderElement(el, options) {
   } else if (SHAPE_TYPES.has(el.type)) {
     div.appendChild(buildShapeSvg(el));
   } else if (el.type === 'image') {
+    if (el.borderRadius) {
+      div.style.overflow = 'hidden';
+      div.style.borderRadius = el.borderRadius + 'px';
+    }
     const img = document.createElement('img');
     img.src = el.src;
     img.style.objectFit = el.fit || 'cover';
@@ -327,6 +342,7 @@ function renderSlideInto(container, slide, interactive) {
 
 function renderSlide() {
   renderSlideInto($('#slide'), currentSlide(), true);
+  appendSnapGuides();
 }
 
 function renderThumbs() {
@@ -437,7 +453,7 @@ function addElement(type, extra) {
   const el = Object.assign(ELEMENT_DEFAULTS[type](), extra || {});
   el.type = type;
   el.id = uid();
-  const jitter = (currentSlide().elements.length % 5) * 16;
+  const jitter = extra && typeof extra.x === 'number' ? 0 : (currentSlide().elements.length % 5) * 16;
   el.x = clamp(el.x + jitter, 0, SLIDE_W - MIN_SIZE);
   el.y = clamp(el.y + jitter, 0, SLIDE_H - MIN_SIZE);
   currentSlide().elements.push(el);
@@ -503,6 +519,33 @@ function cloneElement(el, dx, dy) {
   return copy;
 }
 
+function copySelected() {
+  const el = findElement(selectedId);
+  if (!el) return;
+  clipboard = deepClone(el);
+  pasteCount = 0;
+}
+
+function cutSelected() {
+  if (!findElement(selectedId)) return;
+  copySelected();
+  deleteSelected();
+}
+
+function pasteClipboard() {
+  if (!clipboard) return;
+  pasteCount += 1;
+  const copy = deepClone(clipboard);
+  copy.id = uid();
+  copy.x = clamp(copy.x + 24 * pasteCount, -copy.w + MIN_SIZE, SLIDE_W - MIN_SIZE);
+  copy.y = clamp(copy.y + 24 * pasteCount, -copy.h + MIN_SIZE, SLIDE_H - MIN_SIZE);
+  currentSlide().elements.push(copy);
+  selectedId = copy.id;
+  commit();
+  renderSlide();
+  renderProps();
+}
+
 function select(id) {
   if (selectedId === id) return;
   selectedId = id;
@@ -531,6 +574,7 @@ function applyDrag(event) {
   if (drag.mode === 'move') {
     el.x = clamp(Math.round(o.x + dx), -el.w + MIN_SIZE, SLIDE_W - MIN_SIZE);
     el.y = clamp(Math.round(o.y + dy), -el.h + MIN_SIZE, SLIDE_H - MIN_SIZE);
+    snapMove(el);
   } else {
     let { x, y, w, h } = o;
     if (drag.dir.includes('e')) w = o.w + dx;
@@ -559,9 +603,58 @@ function applyDrag(event) {
 function endDrag() {
   if (!drag) return;
   drag = null;
+  showGuides(null, null);
   commit();
   renderSlide();
   renderProps();
+}
+
+const SNAP_THRESHOLD = 7;
+
+function appendSnapGuides() {
+  const slide = $('#slide');
+  if (!slide || $('#snap-guide-v')) return;
+  const v = document.createElement('div');
+  v.id = 'snap-guide-v';
+  v.className = 'snap-guide v';
+  const h = document.createElement('div');
+  h.id = 'snap-guide-h';
+  h.className = 'snap-guide h';
+  slide.appendChild(v);
+  slide.appendChild(h);
+}
+
+function showGuides(x, y) {
+  const v = $('#snap-guide-v');
+  const h = $('#snap-guide-h');
+  if (v) { v.style.display = x === null ? 'none' : 'block'; if (x !== null) v.style.left = x + 'px'; }
+  if (h) { h.style.display = y === null ? 'none' : 'block'; if (y !== null) h.style.top = y + 'px'; }
+}
+
+function closestPair(candidates, targets) {
+  let best = { d: Infinity, c: 0, t: 0 };
+  candidates.forEach((c) => targets.forEach((t) => {
+    const d = Math.abs(c - t);
+    if (d < best.d) best = { d, c, t };
+  }));
+  return best;
+}
+
+function snapMove(el) {
+  const xs = [0, SLIDE_W / 2, SLIDE_W];
+  const ys = [0, SLIDE_H / 2, SLIDE_H];
+  currentSlide().elements.forEach((other) => {
+    if (other.id === el.id) return;
+    xs.push(other.x, other.x + other.w / 2, other.x + other.w);
+    ys.push(other.y, other.y + other.h / 2, other.y + other.h);
+  });
+  const v = closestPair([el.x, el.x + el.w / 2, el.x + el.w], xs);
+  const h = closestPair([el.y, el.y + el.h / 2, el.y + el.h], ys);
+  let snapX = null;
+  let snapY = null;
+  if (v.d <= SNAP_THRESHOLD) { el.x = Math.round(el.x + (v.t - v.c)); snapX = v.t; }
+  if (h.d <= SNAP_THRESHOLD) { el.y = Math.round(el.y + (h.t - h.c)); snapY = h.t; }
+  showGuides(snapX, snapY);
 }
 
 function startTextEdit(node, id) {
@@ -676,7 +769,7 @@ function renderProps() {
       onClick: () => applyTheme(theme),
     })))]));
     holder.appendChild(propGroup('Aide', [
-      htmlRow('<p class="hint">Sélectionnez un élément sur la diapositive pour éditer ses propriétés.<br><br>Alt + glisser duplique un élément. Double-clic : éditer un texte.<br><br>Glissez-déposez les miniatures pour réordonner les diapositives.</p>'),
+      htmlRow('<p class="hint">Sélectionnez un élément sur la diapositive pour éditer ses propriétés.<br><br>Alt + glisser duplique un élément. Double-clic sur un texte : l’éditer. Double-clic sur le fond : créer un texte.<br><br>Ctrl+C / Ctrl+X / Ctrl+V pour copier, couper, coller. Les touches [ et ] changent l’ordre des calques.<br><br>Glissez-déposez les miniatures pour réordonner les diapositives.</p>'),
     ]));
     return;
   }
@@ -716,6 +809,7 @@ function renderProps() {
   } else if (el.type === 'image') {
     holder.appendChild(propGroup('Image', [
       selectRow('Cadrage', el.fit, ['cover', 'contain', 'fill'], (value) => patchElement(el.id, { fit: value }, { commit: true })),
+      rangeRow('Arrondi', el.borderRadius || 0, 0, 200, 1, (value) => patchElement(el.id, { borderRadius: value }), () => commit()),
     ]));
     const group = propGroup('Remplacer', [htmlRow('<p class="hint">Chargez une image depuis votre ordinateur.</p>')]);
     const row = document.createElement('div');
@@ -1239,6 +1333,17 @@ function onKeydown(event) {
   } else if (meta && event.key.toLowerCase() === 'd') {
     event.preventDefault();
     duplicateSelected();
+  } else if (meta && event.key.toLowerCase() === 'c') {
+    copySelected();
+  } else if (meta && event.key.toLowerCase() === 'x') {
+    event.preventDefault();
+    cutSelected();
+  } else if (meta && event.key.toLowerCase() === 'v') {
+    pasteClipboard();
+  } else if (event.key === ']') {
+    reorderElement(selectedId, 1);
+  } else if (event.key === '[') {
+    reorderElement(selectedId, -1);
   } else if (event.key === 'Delete' || event.key === 'Backspace') {
     if (selectedId) {
       event.preventDefault();
@@ -1274,7 +1379,21 @@ function bindEvents() {
   slide.addEventListener('pointerdown', onSlidePointerDown);
   slide.addEventListener('dblclick', (event) => {
     const elDiv = event.target.closest('.el');
-    if (!elDiv) return;
+    if (!elDiv) {
+      const rect = slide.getBoundingClientRect();
+      const x = clamp(Math.round((event.clientX - rect.left) / viewScale), 0, SLIDE_W);
+      const y = clamp(Math.round((event.clientY - rect.top) / viewScale), 0, SLIDE_H);
+      addElement('text', {
+        x: clamp(x - 180, 0, SLIDE_W - 360),
+        y: clamp(y - 40, 0, SLIDE_H - 80),
+        w: 360,
+        h: 80,
+      });
+      const created = findElement(selectedId);
+      const node = created ? $('#slide').querySelector('[data-id="' + created.id + '"] .el-text') : null;
+      if (node) startTextEdit(node, created.id);
+      return;
+    }
     const el = findElement(elDiv.dataset.id);
     if (!el || el.type !== 'text') return;
     startTextEdit(elDiv.querySelector('.el-text'), el.id);

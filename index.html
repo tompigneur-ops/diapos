@@ -25,6 +25,8 @@
   <input type="file" id="file-import" accept="application/json,.json" hidden>
 </header>
 
+<nav id="menubar" aria-label="Menus"></nav>
+
 <div id="toolbar">
   <span class="toolbar-label">Insérer</span>
   <button data-add="text">T&nbsp; Texte</button>
@@ -102,6 +104,27 @@
   </div>
 </div>
 
+<div id="projects-overlay" hidden>
+  <div id="projects-card">
+    <div class="projects-head">
+      <h3>Mes présentations</h3>
+      <button id="projects-close" title="Fermer">✕</button>
+    </div>
+    <div class="projects-toolbar">
+      <input id="projects-search" type="search" placeholder="Rechercher une présentation…" spellcheck="false">
+      <select id="projects-folder"></select>
+      <select id="projects-sort">
+        <option value="updated">Modifiées récemment</option>
+        <option value="created">Créées récemment</option>
+        <option value="name">Nom (A→Z)</option>
+      </select>
+    </div>
+    <div id="projects-sub" hidden></div>
+    <div id="projects-grid"></div>
+    <p class="projects-note">Sauvegarde automatique dans ce navigateur · Exportez en .json pour archiver</p>
+  </div>
+</div>
+
 <div id="welcome-overlay" hidden>
   <div id="welcome-card">
     <div class="welcome-glow"></div>
@@ -127,6 +150,7 @@
         <span>Un canvas vierge et tous les outils</span>
       </button>
     </div>
+    <button id="w-projects" class="link-btn">Parcourir mes présentations →</button>
     <button id="w-skip" class="link-btn">Reprendre ma présentation en cours →</button>
   </div>
 </div>

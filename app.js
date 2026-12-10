@@ -71,7 +71,7 @@ const TEMPLATES = [
 ];
 
 function text(content, x, y, w, h, color, fontFamily, fontSize, bold, opacity, italic) {
-  return { id: uid(), type: 'text', x, y, w, h, rotation: 0, opacity: opacity === undefined ? 1 : opacity, text: content, fontFamily, fontSize, color, bold: Boolean(bold), italic: Boolean(italic), underline: false, align: 'left' };
+  return { id: uid(), type: 'text', x, y, w, h, rotation: 0, opacity: opacity === undefined ? 1 : opacity, text: content, fontFamily, fontSize, color, bold: Boolean(bold), italic: Boolean(italic), underline: false, align: 'left', lineHeight: 1.25, letterSpacing: 0 };
 }
 
 function shape(type, x, y, w, h, fill) {
@@ -88,10 +88,17 @@ const ELEMENT_DEFAULTS = {
   ellipse: () => ({ x: 370, y: 160, w: 220, h: 220, rotation: 0, opacity: 1, fill: '#f59e0b', stroke: '#7c4a03', strokeWidth: 0 }),
   triangle: () => ({ x: 380, y: 170, w: 200, h: 200, rotation: 0, opacity: 1, fill: '#10b981', stroke: '#065f46', strokeWidth: 0 }),
   star: () => ({ x: 380, y: 170, w: 200, h: 200, rotation: 0, opacity: 1, fill: '#f43f5e', stroke: '#881337', strokeWidth: 0 }),
+  line: () => ({ x: 320, y: 280, w: 320, h: 10, rotation: 0, opacity: 1, fill: 'none', stroke: '#1d1130', strokeWidth: 4, borderRadius: 0 }),
+  arrow: () => ({ x: 340, y: 240, w: 220, h: 70, rotation: 0, opacity: 1, fill: '#8b5cf6', stroke: '', strokeWidth: 0 }),
+  diamond: () => ({ x: 360, y: 190, w: 200, h: 200, rotation: 0, opacity: 1, fill: '#22b8cf', stroke: '', strokeWidth: 0 }),
+  table: () => ({ x: 220, y: 150, w: 520, h: 240, rotation: 0, opacity: 1, rows: 3, cols: 3, data: ['Titre', 'Titre', 'Titre', '', '', '', '', '', ''], color: '#1d1130', fontFamily: 'Arial', fontSize: 18, borderColor: '#c9c2d8', headerFill: '#efe9fb' }),
+  chart: () => ({ x: 180, y: 120, w: 600, h: 300, rotation: 0, opacity: 1, color: '#8b5cf6', fontFamily: 'Arial', fontSize: 16, data: [['Item 1', 8], ['Item 2', 5], ['Item 3', 3]] }),
   image: () => ({ x: 300, y: 135, w: 360, h: 270, rotation: 0, opacity: 1, src: '', fit: 'cover' }),
 };
 
 const SHAPE_TYPES = new Set(['rect', 'ellipse', 'triangle', 'star']);
+const STROKE_SHAPES = new Set(['line', 'arrow', 'diamond']);
+const ALL_SHAPES = new Set(['rect', 'ellipse', 'triangle', 'star', 'line', 'arrow', 'diamond']);
 
 const ELEMENT_ANIMS = [
   ['none', 'Aucune'],
@@ -276,6 +283,7 @@ const PACKS = [
 let doc = null;
 let current = 0;
 let selectedId = null;
+let selectionIds = [];
 let editingTextId = null;
 let lastTextClick = { id: null, time: 0, x: 0, y: 0 };
 let viewScale = 1;
@@ -381,6 +389,7 @@ function commit() {
     historyIndex -= 1;
   }
   saveDoc();
+  persistProject();
   updateUndoButtons();
 }
 
@@ -389,6 +398,7 @@ function restore(index) {
   historyIndex = index;
   current = clamp(current, 0, doc.slides.length - 1);
   selectedId = null;
+  selectionIds = [];
   editingTextId = null;
   renderAll();
   saveDoc();
@@ -418,6 +428,7 @@ function renderElement(el, options) {
   div.style.opacity = el.opacity;
   if (el.rotation) div.style.transform = 'rotate(' + el.rotation + 'deg)';
   if (el.shadow) div.style.filter = 'drop-shadow(0 10px 18px rgba(12, 6, 24, .35))';
+  if (el.locked) div.classList.add('locked');
 
   if (el.type === 'text') {
     const text = document.createElement('div');
@@ -430,6 +441,8 @@ function renderElement(el, options) {
     text.style.fontStyle = el.italic ? 'italic' : 'normal';
     text.style.textDecoration = el.underline ? 'underline' : 'none';
     text.style.textAlign = el.align;
+    text.style.lineHeight = el.lineHeight || 1.25;
+    text.style.letterSpacing = (el.letterSpacing || 0) + 'px';
     div.appendChild(text);
     text.addEventListener('blur', () => finishTextEdit(div, el.id));
     text.addEventListener('keydown', (event) => {
@@ -440,6 +453,12 @@ function renderElement(el, options) {
     });
   } else if (SHAPE_TYPES.has(el.type)) {
     div.appendChild(buildShapeSvg(el));
+  } else if (STROKE_SHAPES.has(el.type)) {
+    div.appendChild(buildShapeSvg(el));
+  } else if (el.type === 'table') {
+    div.appendChild(buildTableDom(el));
+  } else if (el.type === 'chart') {
+    div.appendChild(buildChartSvg(el));
   } else if (el.type === 'image') {
     if (el.borderRadius) {
       div.style.overflow = 'hidden';
@@ -452,7 +471,7 @@ function renderElement(el, options) {
     div.appendChild(img);
   }
 
-  if (options.selected) {
+  if (options.selected && options.solo !== false) {
     for (const dir of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
       const handle = document.createElement('div');
       handle.className = 'handle ' + dir;
@@ -489,6 +508,28 @@ function buildShapeSvg(el) {
   } else if (el.type === 'triangle') {
     shape = document.createElementNS(NS, 'polygon');
     shape.setAttribute('points', el.w / 2 + ',' + halfStroke + ' ' + (el.w - halfStroke) + ',' + (el.h - halfStroke) + ' ' + halfStroke + ',' + (el.h - halfStroke));
+  } else if (el.type === 'diamond') {
+    shape = document.createElementNS(NS, 'polygon');
+    shape.setAttribute('points', el.w / 2 + ',' + halfStroke + ' ' + (el.w - halfStroke) + ',' + el.h / 2 + ' ' + el.w / 2 + ',' + (el.h - halfStroke) + ' ' + halfStroke + ',' + el.h / 2);
+  } else if (el.type === 'arrow') {
+    shape = document.createElementNS(NS, 'polygon');
+    const shaftTop = el.h * 0.36;
+    const shaftBottom = el.h * 0.64;
+    const headTop = el.h * 0.14;
+    const headBottom = el.h * 0.86;
+    const neck = el.w * 0.68;
+    shape.setAttribute('points', '0,' + shaftTop + ' ' + neck + ',' + shaftTop + ' ' + neck + ',' + headTop + ' ' + (el.w - halfStroke) + ',' + el.h / 2 + ' ' + neck + ',' + headBottom + ' ' + neck + ',' + shaftBottom + ' 0,' + shaftBottom);
+  } else if (el.type === 'line') {
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', 0);
+    line.setAttribute('y1', el.h / 2);
+    line.setAttribute('x2', el.w);
+    line.setAttribute('y2', el.h / 2);
+    line.setAttribute('stroke', el.stroke || el.fill || '#1d1130');
+    line.setAttribute('stroke-width', Math.max(el.strokeWidth || 4, 1));
+    line.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(line);
+    return svg;
   } else {
     shape = document.createElementNS(NS, 'polygon');
     shape.setAttribute('points', starPoints(el.w, el.h));
@@ -497,6 +538,84 @@ function buildShapeSvg(el) {
   shape.setAttribute('stroke', stroke);
   shape.setAttribute('stroke-width', stroke === 'none' ? 0 : el.strokeWidth);
   svg.appendChild(shape);
+  return svg;
+}
+
+function buildTableDom(el) {
+  const table = document.createElement('div');
+  table.style.display = 'grid';
+  table.style.gridTemplateColumns = 'repeat(' + el.cols + ', 1fr)';
+  table.style.gridTemplateRows = 'repeat(' + el.rows + ', 1fr)';
+  table.style.width = '100%';
+  table.style.height = '100%';
+  table.style.fontFamily = el.fontFamily;
+  table.style.fontSize = el.fontSize + 'px';
+  table.style.color = el.color;
+  const data = Array.isArray(el.data) ? el.data : [];
+  for (let i = 0; i < el.rows * el.cols; i += 1) {
+    const cell = document.createElement('div');
+    cell.textContent = data[i] || '';
+    cell.style.display = 'flex';
+    cell.style.alignItems = 'center';
+    cell.style.justifyContent = 'center';
+    cell.style.border = '1px solid ' + (el.borderColor || '#c9c2d8');
+    cell.style.padding = '4px 6px';
+    cell.style.textAlign = 'center';
+    cell.style.overflow = 'hidden';
+    if (i < el.cols) {
+      cell.style.fontWeight = '700';
+      if (el.headerFill) cell.style.background = el.headerFill;
+    }
+    table.appendChild(cell);
+  }
+  return table;
+}
+
+function buildChartSvg(el) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', '100%');
+  svg.setAttribute('viewBox', '0 0 ' + Math.max(el.w, 1) + ' ' + Math.max(el.h, 1));
+  const data = (Array.isArray(el.data) ? el.data : []).filter((d) => Array.isArray(d));
+  if (!data.length) return svg;
+  const max = Math.max.apply(null, data.map((d) => Math.abs(Number(d[1]) || 0)).concat([1]));
+  const pad = el.fontSize + 16;
+  const plotH = Math.max(el.h - pad - 26, 10);
+  const baseY = plotH + 4;
+  const step = (el.w - 60) / data.length;
+  const barW = Math.min(step * 0.55, 90);
+  const axis = document.createElementNS(NS, 'line');
+  axis.setAttribute('x1', 30);
+  axis.setAttribute('y1', baseY);
+  axis.setAttribute('x2', el.w - 20);
+  axis.setAttribute('y2', baseY);
+  axis.setAttribute('stroke', 'rgba(128, 120, 148, .55)');
+  axis.setAttribute('stroke-width', 1);
+  svg.appendChild(axis);
+  data.forEach((d, i) => {
+    const value = Number(d[1]) || 0;
+    const barH = Math.max(2, (Math.abs(value) / max) * plotH);
+    const x = 40 + i * step + (step - barW) / 2;
+    const rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('x', x);
+    rect.setAttribute('y', baseY - barH);
+    rect.setAttribute('width', barW);
+    rect.setAttribute('height', barH);
+    rect.setAttribute('rx', Math.min(6, barW / 4));
+    rect.setAttribute('fill', el.color);
+    svg.appendChild(rect);
+    const label = document.createElementNS(NS, 'text');
+    label.setAttribute('x', 40 + i * step + step / 2);
+    label.setAttribute('y', baseY + el.fontSize + 6);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('font-size', el.fontSize);
+    label.setAttribute('font-family', el.fontFamily);
+    label.setAttribute('fill', el.color);
+    label.setAttribute('fill-opacity', '.72');
+    label.textContent = String(d[0] || '');
+    svg.appendChild(label);
+  });
   return svg;
 }
 
@@ -544,7 +663,8 @@ function renderSlideInto(container, slide, interactive, animate) {
   for (const el of slide.elements) {
     const node = renderElement(el, {
       interactive,
-      selected: interactive && el.id === selectedId,
+      selected: interactive && selectionIds.includes(el.id),
+      solo: interactive && selectionIds.length <= 1,
     });
     if (animate && el.anim && el.anim !== 'none') {
       if (el.anim === 'typewriter') {
@@ -634,6 +754,7 @@ function renderThumbs() {
 function goToSlide(index) {
   current = clamp(index, 0, doc.slides.length - 1);
   selectedId = null;
+  selectionIds = [];
   editingTextId = null;
   renderSlide();
   renderThumbs();
@@ -683,26 +804,34 @@ function addElement(type, extra) {
   el.y = clamp(el.y + jitter, 0, SLIDE_H - MIN_SIZE);
   currentSlide().elements.push(el);
   selectedId = el.id;
+  selectionIds = [el.id];
   commit();
   renderSlide();
   renderProps();
 }
 
 function duplicateSelected() {
-  const el = findElement(selectedId);
-  if (!el) return;
-  selectedId = cloneElement(el, 24, 24).id;
+  const targets = selectionElements();
+  if (!targets.length) return;
+  const newIds = targets.map((el) => cloneElement(el, 24, 24).id);
+  selectedId = newIds[newIds.length - 1];
+  selectionIds = newIds;
   commit();
   renderSlide();
   renderProps();
 }
 
 function deleteSelected() {
-  const el = findElement(selectedId);
-  if (!el) return;
+  const targets = selectionElements();
+  if (!targets.length) return;
   const elements = currentSlide().elements;
-  elements.splice(elements.indexOf(el), 1);
+  targets.forEach((el) => {
+    const index = elements.indexOf(el);
+    if (index >= 0) elements.splice(index, 1);
+  });
   selectedId = null;
+  selectionIds = [];
+  selectionIds = [];
   commit();
   renderSlide();
   renderProps();
@@ -745,10 +874,15 @@ function cloneElement(el, dx, dy) {
 }
 
 function copySelected() {
-  const el = findElement(selectedId);
-  if (!el) return;
-  clipboard = deepClone(el);
+  const targets = selectionElements();
+  if (!targets.length) return;
+  clipboard = deepClone(targets);
   pasteCount = 0;
+}
+
+function selectionElements() {
+  const ids = selectionIds.length ? selectionIds : (selectedId ? [selectedId] : []);
+  return currentSlide().elements.filter((el) => ids.includes(el.id) && !el.locked);
 }
 
 function cutSelected() {
@@ -760,25 +894,136 @@ function cutSelected() {
 function pasteClipboard() {
   if (!clipboard) return;
   pasteCount += 1;
-  const copy = deepClone(clipboard);
-  copy.id = uid();
-  copy.x = clamp(copy.x + 24 * pasteCount, -copy.w + MIN_SIZE, SLIDE_W - MIN_SIZE);
-  copy.y = clamp(copy.y + 24 * pasteCount, -copy.h + MIN_SIZE, SLIDE_H - MIN_SIZE);
-  currentSlide().elements.push(copy);
-  selectedId = copy.id;
+  const copies = (Array.isArray(clipboard) ? clipboard : [clipboard]).map((source) => {
+    const copy = deepClone(source);
+    copy.id = uid();
+    copy.x = clamp(copy.x + 24 * pasteCount, -copy.w + MIN_SIZE, SLIDE_W - MIN_SIZE);
+    copy.y = clamp(copy.y + 24 * pasteCount, -copy.h + MIN_SIZE, SLIDE_H - MIN_SIZE);
+    return copy;
+  });
+  currentSlide().elements.push.apply(currentSlide().elements, copies);
+  selectionIds = copies.map((copy) => copy.id);
+  selectedId = selectionIds[selectionIds.length - 1] || null;
   commit();
   renderSlide();
   renderProps();
 }
 
-function select(id) {
-  if (selectedId === id) return;
-  selectedId = id;
+function select(id, additive) {
+  if (additive && id) {
+    const index = selectionIds.indexOf(id);
+    if (index >= 0) selectionIds.splice(index, 1);
+    else selectionIds.push(id);
+    selectedId = selectionIds[selectionIds.length - 1] || null;
+  } else {
+    selectedId = id;
+    if (id) {
+      const el = findElement(id);
+      const gid = el && el.groupId;
+      selectionIds = gid
+        ? currentSlide().elements.filter((e) => e.groupId === gid).map((e) => e.id)
+        : [id];
+    } else {
+      selectionIds = [];
+    }
+  }
   renderSlide();
   renderProps();
 }
 
+function selectAllElements() {
+  selectionIds = currentSlide().elements.filter((el) => !el.locked).map((el) => el.id);
+  selectedId = selectionIds[selectionIds.length - 1] || null;
+  renderSlide();
+  renderProps();
+}
+
+function groupSelected() {
+  const targets = selectionElements();
+  if (targets.length < 2) {
+    toast('Sélectionnez au moins deux éléments (Ctrl+clic ou Ctrl+A) pour les grouper.');
+    return;
+  }
+  const gid = uid();
+  targets.forEach((el) => { el.groupId = gid; });
+  commit();
+  renderSlide();
+  toast('Éléments groupés — ils se déplacent ensemble.');
+}
+
+function ungroupSelected() {
+  let changed = false;
+  selectionElements().forEach((el) => {
+    if (el.groupId) { delete el.groupId; changed = true; }
+  });
+  if (!changed) return;
+  commit();
+  renderSlide();
+  toast('Groupe séparé.');
+}
+
+function lockSelected() {
+  const targets = selectionElements();
+  if (!targets.length) return;
+  targets.forEach((el) => { el.locked = true; });
+  selectedId = null;
+  selectionIds = [];
+  selectionIds = [];
+  commit();
+  renderSlide();
+  renderProps();
+  toast('Verrouillé — Modifier → Déverrouiller tout pour libérer.');
+}
+
+function unlockAllElements() {
+  let changed = false;
+  currentSlide().elements.forEach((el) => {
+    if (el.locked) { delete el.locked; changed = true; }
+  });
+  if (!changed) return;
+  commit();
+  renderSlide();
+  renderProps();
+  toast('Éléments déverrouillés.');
+}
+
+let styleClipboard = null;
+
+function copyStyle() {
+  const el = findElement(selectedId);
+  if (!el) { toast('Sélectionnez un élément.'); return; }
+  styleClipboard = {};
+  ['fontFamily', 'fontSize', 'color', 'bold', 'italic', 'underline', 'align', 'lineHeight', 'letterSpacing', 'fill', 'stroke', 'strokeWidth', 'borderRadius', 'opacity', 'shadow', 'anim', 'animOrder'].forEach((key) => {
+    if (el[key] !== undefined) styleClipboard[key] = el[key];
+  });
+  toast('Style copié — sélectionnez un élément et collez-le.');
+}
+
+function pasteStyle() {
+  const el = findElement(selectedId);
+  if (!el) { toast('Sélectionnez un élément.'); return; }
+  if (!styleClipboard) { toast('Copiez d’abord un style (Ctrl+Maj+C).'); return; }
+  const patch = {};
+  Object.keys(styleClipboard).forEach((key) => { patch[key] = styleClipboard[key]; });
+  if (SHAPE_TYPES.has(el.type) || STROKE_SHAPES.has(el.type)) {
+    if (patch.color) { patch.fill = patch.color; delete patch.color; }
+    delete patch.fontFamily; delete patch.fontSize; delete patch.bold; delete patch.italic;
+    delete patch.underline; delete patch.align; delete patch.lineHeight; delete patch.letterSpacing;
+  } else if (el.type === 'text') {
+    if (patch.fill) { patch.color = patch.fill; delete patch.fill; }
+    delete patch.stroke; delete patch.strokeWidth;
+  }
+  patchElement(el.id, patch, { commit: true });
+  toast('Style appliqué.');
+}
+
 function startDrag(el, event, mode, dir) {
+  const ids = mode === 'move' && selectionIds.includes(el.id) ? selectionIds.slice() : [el.id];
+  const origs = {};
+  ids.forEach((id) => {
+    const target = findElement(id);
+    if (target && !target.locked) origs[id] = { x: target.x, y: target.y, w: target.w, h: target.h };
+  });
   drag = {
     mode,
     dir,
@@ -786,6 +1031,7 @@ function startDrag(el, event, mode, dir) {
     startX: event.clientX,
     startY: event.clientY,
     orig: { x: el.x, y: el.y, w: el.w, h: el.h },
+    origs,
   };
 }
 
@@ -797,10 +1043,22 @@ function applyDrag(event) {
   const dy = (event.clientY - drag.startY) / viewScale;
   const o = drag.orig;
   if (drag.mode === 'move') {
-    el.x = clamp(Math.round(o.x + dx), -el.w + MIN_SIZE, SLIDE_W - MIN_SIZE);
-    el.y = clamp(Math.round(o.y + dy), -el.h + MIN_SIZE, SLIDE_H - MIN_SIZE);
-    snapMove(el);
-  } else {
+    const entries = Object.keys(drag.origs || {}).length ? Object.entries(drag.origs) : [[el.id, o]];
+    entries.forEach(([id, orig]) => {
+      const target = findElement(id);
+      if (!target) return;
+      target.x = clamp(Math.round(orig.x + dx), -target.w + MIN_SIZE, SLIDE_W - MIN_SIZE);
+      target.y = clamp(Math.round(orig.y + dy), -target.h + MIN_SIZE, SLIDE_H - MIN_SIZE);
+      if (id === el.id) snapMove(target);
+      const node = $('#slide').querySelector('[data-id="' + id + '"]');
+      if (node) {
+        node.style.left = target.x + 'px';
+        node.style.top = target.y + 'px';
+      }
+    });
+    return;
+  }
+  if (drag.mode === 'resize') {
     let { x, y, w, h } = o;
     if (drag.dir.includes('e')) w = o.w + dx;
     if (drag.dir.includes('s')) h = o.h + dy;
@@ -942,8 +1200,14 @@ function onSlidePointerDown(event) {
     if (event.altKey) {
       el = findElement(cloneElement(el, 0, 0).id);
       selectedId = el.id;
+      selectionIds = [el.id];
       renderSlide();
       renderProps();
+    } else if (event.ctrlKey || event.metaKey) {
+      const wasSelected = selectionIds.includes(id);
+      select(id, true);
+      if (!wasSelected) startDrag(el, event, 'move');
+      return;
     } else {
       select(id);
     }
@@ -1049,6 +1313,8 @@ function renderProps() {
         ['Italique', el.italic, (value) => patchElement(el.id, { italic: value }, { commit: true })],
         ['Souligné', el.underline, (value) => patchElement(el.id, { underline: value }, { commit: true })],
       ]),
+      rangeRow('Interligne', el.lineHeight === undefined ? 1.25 : el.lineHeight, 0.8, 2.4, 0.05, (value) => patchElement(el.id, { lineHeight: value }), () => commit()),
+      rangeRow('Espacement', el.letterSpacing === undefined ? 0 : el.letterSpacing, 0, 24, 0.5, (value) => patchElement(el.id, { letterSpacing: value }), () => commit()),
     ]));
   } else if (SHAPE_TYPES.has(el.type)) {
     const rows = [
@@ -1292,6 +1558,7 @@ function applyTemplate(template) {
   slide.background = built.background;
   slide.elements = built.elements;
   selectedId = null;
+  selectionIds = [];
   commit();
   renderSlide();
   renderThumbs();
@@ -1307,11 +1574,20 @@ function applyTheme(theme) {
   slide.elements.forEach((el) => {
     if (el.type === 'text') {
       el.color = theme.text;
+    } else if (STROKE_SHAPES.has(el.type)) {
+      el.stroke = shapeIndex % 2 === 0 ? theme.accent : theme.accent2;
+      if (!el.strokeWidth) el.strokeWidth = 4;
+      shapeIndex += 1;
     } else if (SHAPE_TYPES.has(el.type)) {
       el.fill = shapeIndex % 2 === 0 ? theme.accent : theme.accent2;
       el.stroke = '';
       el.strokeWidth = 0;
       shapeIndex += 1;
+    } else if (el.type === 'chart') {
+      el.color = theme.accent;
+    } else if (el.type === 'table') {
+      el.color = theme.text;
+      el.headerFill = theme.accent;
     }
   });
   commit();
@@ -1617,6 +1893,7 @@ function demoDeck() {
   $('#doc-title').value = doc.title;
   current = 0;
   selectedId = null;
+  selectionIds = [];
   history = [snapshot()];
   historyIndex = 0;
   commit();
@@ -1637,6 +1914,7 @@ function loadPack(pack) {
   $('#doc-title').value = doc.title;
   current = 0;
   selectedId = null;
+  selectionIds = [];
   history = [snapshot()];
   historyIndex = 0;
   commit();
@@ -1768,6 +2046,26 @@ function drawShapePath(ctx, el) {
     ctx.lineTo(el.w, el.h);
     ctx.lineTo(0, el.h);
     ctx.closePath();
+  } else if (el.type === 'diamond') {
+    ctx.moveTo(el.w / 2, 0);
+    ctx.lineTo(el.w, el.h / 2);
+    ctx.lineTo(el.w / 2, el.h);
+    ctx.lineTo(0, el.h / 2);
+    ctx.closePath();
+  } else if (el.type === 'arrow') {
+    const shaftTop = el.h * 0.36;
+    const shaftBottom = el.h * 0.64;
+    const headTop = el.h * 0.14;
+    const headBottom = el.h * 0.86;
+    const neck = el.w * 0.68;
+    ctx.moveTo(0, shaftTop);
+    ctx.lineTo(neck, shaftTop);
+    ctx.lineTo(neck, headTop);
+    ctx.lineTo(el.w, el.h / 2);
+    ctx.lineTo(neck, headBottom);
+    ctx.lineTo(neck, shaftBottom);
+    ctx.lineTo(0, shaftBottom);
+    ctx.closePath();
   } else {
     const points = starPoints(el.w, el.h).split(' ').map((pair) => pair.split(',').map(Number));
     points.forEach(([px, py], index) => {
@@ -1776,6 +2074,76 @@ function drawShapePath(ctx, el) {
     });
     ctx.closePath();
   }
+}
+
+function fillCanvasBackground(ctx, background) {
+  const bg = String(background || '#ffffff');
+  if (bg.indexOf('linear-gradient') === 0) {
+    const colors = bg.match(/#[0-9a-fA-F]{3,8}/g) || ['#ffffff'];
+    const grad = ctx.createLinearGradient(0, 0, SLIDE_W, SLIDE_H);
+    colors.forEach((color, index) => {
+      grad.addColorStop(colors.length === 1 ? 0 : index / (colors.length - 1), color);
+    });
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = bg;
+  }
+  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+}
+
+function drawTableElement(ctx, el) {
+  const data = Array.isArray(el.data) ? el.data : [];
+  const cw = el.w / el.cols;
+  const ch = el.h / el.rows;
+  for (let r = 0; r < el.rows; r += 1) {
+    for (let c = 0; c < el.cols; c += 1) {
+      const x = c * cw;
+      const y = r * ch;
+      if (r === 0 && el.headerFill) {
+        ctx.fillStyle = el.headerFill;
+        ctx.fillRect(x, y, cw, ch);
+      }
+      ctx.strokeStyle = el.borderColor || '#c9c2d8';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + .5, y + .5, cw - 1, ch - 1);
+      ctx.fillStyle = el.color || '#1d1130';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = (r === 0 ? '700 ' : '') + (el.fontSize || 18) + 'px ' + (el.fontFamily || 'Arial');
+      ctx.fillText(String(data[r * el.cols + c] || ''), x + cw / 2, y + ch / 2);
+    }
+  }
+}
+
+function drawChartElement(ctx, el) {
+  const data = (Array.isArray(el.data) ? el.data : []).filter((d) => Array.isArray(d));
+  if (!data.length) return;
+  const max = Math.max.apply(null, data.map((d) => Math.abs(Number(d[1]) || 0)).concat([1]));
+  const pad = el.fontSize + 16;
+  const plotH = Math.max(el.h - pad - 26, 10);
+  const baseY = plotH + 4;
+  const step = (el.w - 60) / data.length;
+  const barW = Math.min(step * 0.55, 90);
+  ctx.strokeStyle = 'rgba(128, 120, 148, .55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(30, baseY);
+  ctx.lineTo(el.w - 20, baseY);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  data.forEach((d, i) => {
+    const value = Number(d[1]) || 0;
+    const barH = Math.max(2, (Math.abs(value) / max) * plotH);
+    const x = 40 + i * step + (step - barW) / 2;
+    ctx.fillStyle = el.color;
+    ctx.fillRect(x, baseY - barH, barW, barH);
+    ctx.fillStyle = el.color;
+    ctx.globalAlpha = 0.75;
+    ctx.font = (el.fontSize || 16) + 'px ' + (el.fontFamily || 'Arial');
+    ctx.fillText(String(d[0] || ''), 40 + i * step + step / 2, baseY + 8);
+    ctx.globalAlpha = 1;
+  });
 }
 
 function wrapTextLines(ctx, el) {
@@ -1824,8 +2192,7 @@ async function renderSlideToCanvas(slide, scale) {
   canvas.height = SLIDE_H * scale;
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
-  ctx.fillStyle = slide.background || '#ffffff';
-  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  fillCanvasBackground(ctx, slide.background || '#ffffff');
   for (const el of slide.elements) {
     ctx.save();
     ctx.globalAlpha = clamp(el.opacity, 0, 1);
@@ -1834,7 +2201,15 @@ async function renderSlideToCanvas(slide, scale) {
     ctx.translate(-el.w / 2, -el.h / 2);
     if (el.type === 'text') {
       drawTextElement(ctx, el);
-    } else if (SHAPE_TYPES.has(el.type)) {
+    } else if (el.type === 'line') {
+      ctx.strokeStyle = el.stroke || el.fill || '#1d1130';
+      ctx.lineWidth = Math.max(el.strokeWidth || 4, 1);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, el.h / 2);
+      ctx.lineTo(el.w, el.h / 2);
+      ctx.stroke();
+    } else if (SHAPE_TYPES.has(el.type) || STROKE_SHAPES.has(el.type)) {
       drawShapePath(ctx, el);
       if (el.fill) { ctx.fillStyle = el.fill; ctx.fill(); }
       if (el.strokeWidth > 0 && el.stroke) {
@@ -1842,6 +2217,10 @@ async function renderSlideToCanvas(slide, scale) {
         ctx.strokeStyle = el.stroke;
         ctx.stroke();
       }
+    } else if (el.type === 'table') {
+      drawTableElement(ctx, el);
+    } else if (el.type === 'chart') {
+      drawChartElement(ctx, el);
     } else if (el.type === 'image' && images.get(el.id)) {
       const img = images.get(el.id);
       const fit = el.fit || 'cover';
@@ -1896,6 +2275,7 @@ function importJson(file) {
       $('#doc-title').value = doc.title;
       current = 0;
       selectedId = null;
+      selectionIds = [];
       history = [snapshot()];
       historyIndex = 0;
       commit();
@@ -1926,6 +2306,7 @@ function newDoc() {
   $('#doc-title').value = doc.title;
   current = 0;
   selectedId = null;
+  selectionIds = [];
   history = [snapshot()];
   historyIndex = 0;
   commit();
@@ -1976,6 +2357,16 @@ function onKeydown(event) {
   const target = event.target;
   const typing = target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 
+  if (openMenuIndex !== null) {
+    if (event.key === 'Escape') closeMenu();
+    return;
+  }
+
+  if (!$('#projects-overlay').hidden) {
+    if (event.key === 'Escape') closeProjects();
+    return;
+  }
+
   if (!$('#present-overlay').hidden) {
     if (event.key === 'Escape') closePresent();
     else if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'PageDown') presentNext(1);
@@ -2019,6 +2410,27 @@ function onKeydown(event) {
   } else if (meta && event.key.toLowerCase() === 'd') {
     event.preventDefault();
     duplicateSelected();
+  } else if (meta && event.shiftKey && event.key.toLowerCase() === 'c') {
+    event.preventDefault();
+    copyStyle();
+  } else if (meta && event.shiftKey && event.key.toLowerCase() === 'v') {
+    event.preventDefault();
+    pasteStyle();
+  } else if (meta && event.key.toLowerCase() === 'a') {
+    event.preventDefault();
+    selectAllElements();
+  } else if (meta && event.key.toLowerCase() === 'g') {
+    event.preventDefault();
+    if (event.shiftKey) ungroupSelected();
+    else groupSelected();
+  } else if (meta && event.key.toLowerCase() === 's') {
+    event.preventDefault();
+    saveDoc();
+    persistProject(true);
+    toast('Présentation enregistrée.');
+  } else if (meta && event.key.toLowerCase() === 'o') {
+    event.preventDefault();
+    openProjects();
   } else if (meta && event.key.toLowerCase() === 'c') {
     copySelected();
   } else if (meta && event.key.toLowerCase() === 'x') {
@@ -2037,17 +2449,15 @@ function onKeydown(event) {
     }
   } else if (event.key === 'Escape') {
     select(null);
-  } else if (event.key.startsWith('Arrow') && selectedId) {
+  } else if (event.key.startsWith('Arrow') && selectionIds.length) {
     event.preventDefault();
-    const el = findElement(selectedId);
-    if (!el) return;
     const step = event.shiftKey ? 10 : 1;
-    const patch = {};
-    if (event.key === 'ArrowLeft') patch.x = el.x - step;
-    if (event.key === 'ArrowRight') patch.x = el.x + step;
-    if (event.key === 'ArrowUp') patch.y = el.y - step;
-    if (event.key === 'ArrowDown') patch.y = el.y + step;
-    patchElement(el.id, patch, { skipProps: true, commit: true });
+    const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+    const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+    selectionElements().forEach((el) => {
+      patchElement(el.id, { x: el.x + dx, y: el.y + dy }, { skipProps: true });
+    });
+    commit();
   }
 }
 
@@ -2058,6 +2468,633 @@ function renderAll() {
   renderProps();
   updateUndoButtons();
   fitCanvas();
+}
+
+/* ===== V7 — menus, projets, sélection avancée ===== */
+
+function noSelection() {
+  return !findElement(selectedId);
+}
+
+function textSelection() {
+  const el = findElement(selectedId);
+  return el && el.type === 'text' ? el : null;
+}
+
+function alignElement(el, edge) {
+  if (!el) return;
+  const patch = {};
+  if (edge === 'left') patch.x = 0;
+  if (edge === 'right') patch.x = SLIDE_W - el.w;
+  if (edge === 'top') patch.y = 0;
+  if (edge === 'bottom') patch.y = SLIDE_H - el.h;
+  if (edge === 'hcenter') patch.x = Math.round((SLIDE_W - el.w) / 2);
+  if (edge === 'vcenter') patch.y = Math.round((SLIDE_H - el.h) / 2);
+  patchElement(el.id, patch, { commit: true });
+}
+
+function bumpText(prop, delta, min, max) {
+  const el = textSelection();
+  if (!el) { toast('Sélectionnez un texte.'); return; }
+  const base = el[prop] === undefined ? (prop === 'lineHeight' ? 1.25 : 0) : el[prop];
+  const value = clamp(Math.round((base + delta) * 100) / 100, min, max);
+  patchElement(el.id, { [prop]: value }, { commit: true });
+}
+
+function scaleTextFont(factor) {
+  const el = textSelection();
+  if (!el) { toast('Sélectionnez un texte.'); return; }
+  patchElement(el.id, { fontSize: clamp(Math.round(el.fontSize * factor), 6, 300) }, { commit: true });
+}
+
+function insertPageNumber() {
+  addElement('text', { text: String(current + 1), x: 872, y: 492, w: 64, h: 40, fontSize: 18, opacity: .7, align: 'right' });
+}
+
+function applyGradient(css) {
+  currentSlide().background = css;
+  saveDoc();
+  renderSlide();
+  renderThumbs();
+  commit();
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else {
+    document.documentElement.requestFullscreen().catch(() => toast('Plein écran indisponible.'));
+  }
+}
+
+function presentFromStart() {
+  goToSlide(0);
+  present();
+}
+
+function wipeAllData() {
+  if (!window.confirm('Effacer toutes les présentations et réglages enregistrés dans ce navigateur ?')) return;
+  try { localStorage.clear(); } catch {}
+  location.reload();
+}
+
+const PROJECTS_KEY = 'diapos-projects-v1';
+let projectsSearch = '';
+let projectsSort = 'updated';
+let projectsFolder = 'all';
+let projectsMode = 'list';
+
+function loadProjects() {
+  try { return JSON.parse(localStorage.getItem(PROJECTS_KEY)) || []; } catch { return []; }
+}
+
+function saveProjects(list) {
+  try {
+    localStorage.setItem(PROJECTS_KEY, JSON.stringify(list));
+  } catch {
+    try {
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify(list.map((p) => Object.assign({}, p, { versions: (p.versions || []).slice(-1), doc: p.id === (doc && doc.projectId) ? p.doc : null }))));
+    } catch {}
+  }
+}
+
+function persistProject(force) {
+  if (!doc) return;
+  if (!doc.projectId) doc.projectId = uid();
+  const list = loadProjects();
+  const now = Date.now();
+  let project = list.find((x) => x.id === doc.projectId);
+  if (!project) {
+    project = { id: doc.projectId, created: now, favorite: false, folder: '', versions: [] };
+    list.push(project);
+  }
+  project.title = doc.title || 'Sans titre';
+  project.updated = now;
+  project.slides = doc.slides.length;
+  project.doc = doc;
+  project.versions = project.versions || [];
+  if (force || !project.versions.length || now - project.versions[project.versions.length - 1].at > 60000) {
+    try {
+      project.versions.push({ at: now, doc: JSON.parse(JSON.stringify(doc)) });
+    } catch {}
+    if (project.versions.length > 8) project.versions = project.versions.slice(-8);
+  }
+  saveProjects(list);
+}
+
+function openProjectById(id) {
+  const project = loadProjects().find((x) => x.id === id);
+  if (!project || !project.doc) return;
+  persistProject();
+  doc = JSON.parse(JSON.stringify(project.doc));
+  doc.projectId = project.id;
+  $('#doc-title').value = doc.title;
+  current = 0;
+  selectedId = null;
+  selectionIds = [];
+  editingTextId = null;
+  history = [snapshot()];
+  historyIndex = 0;
+  commit();
+  renderAll();
+  closeProjects();
+  dismissWelcome();
+  toast('Présentation « ' + project.title + ' » ouverte.');
+}
+
+function renameProjectPrompt() {
+  const name = window.prompt('Nouveau nom de la présentation :', doc.title || '');
+  if (name === null) return;
+  doc.title = name.trim() || doc.title;
+  $('#doc-title').value = doc.title;
+  commit();
+  renderAll();
+  toast('Présentation renommée.');
+}
+
+function saveProjectAs() {
+  doc = JSON.parse(JSON.stringify(doc));
+  doc.projectId = uid();
+  doc.title = (doc.title || 'Sans titre') + ' — copie';
+  $('#doc-title').value = doc.title;
+  history = [snapshot()];
+  historyIndex = 0;
+  commit();
+  renderAll();
+  toast('Nouvelle copie enregistrée : « ' + doc.title + ' ».');
+}
+
+function duplicateProjectById(id) {
+  const project = loadProjects().find((x) => x.id === id);
+  if (!project || !project.doc) return;
+  const copy = JSON.parse(JSON.stringify(project));
+  copy.id = uid();
+  copy.title = project.title + ' — copie';
+  copy.doc.projectId = copy.id;
+  copy.created = Date.now();
+  copy.updated = Date.now();
+  copy.favorite = false;
+  copy.versions = [];
+  const list = loadProjects();
+  list.push(copy);
+  saveProjects(list);
+  renderProjects();
+  toast('Copie créée.');
+}
+
+function deleteProjectById(id) {
+  const project = loadProjects().find((x) => x.id === id);
+  if (!project) return;
+  if (!window.confirm('Supprimer « ' + project.title + ' » ? Cette action est définitive.')) return;
+  saveProjects(loadProjects().filter((x) => x.id !== id));
+  if (doc && doc.projectId === id) doc.projectId = uid();
+  renderProjects();
+  toast('Présentation supprimée.');
+}
+
+function toggleFavoriteProject(id) {
+  const list = loadProjects();
+  const project = list.find((x) => x.id === id);
+  if (!project) return;
+  project.favorite = !project.favorite;
+  saveProjects(list);
+  renderProjects();
+}
+
+function setProjectFolder(id) {
+  const project = loadProjects().find((x) => x.id === id);
+  if (!project) return;
+  const name = window.prompt('Nom du dossier (vide = aucun) :', project.folder || '');
+  if (name === null) return;
+  project.folder = name.trim();
+  saveProjects(loadProjects());
+  renderProjects();
+}
+
+function restoreVersion(index) {
+  const project = loadProjects().find((x) => x.id === (doc && doc.projectId));
+  if (!project || !project.versions || !project.versions[index]) return;
+  if (!window.confirm('Restaurer cette version ? Le contenu actuel sera remplacé.')) return;
+  doc = JSON.parse(JSON.stringify(project.versions[index].doc));
+  doc.projectId = project.id;
+  $('#doc-title').value = doc.title;
+  current = 0;
+  selectedId = null;
+  selectionIds = [];
+  history = [snapshot()];
+  historyIndex = 0;
+  commit();
+  renderAll();
+  closeProjects();
+  toast('Version restaurée.');
+}
+
+function fmtDate(timestamp) {
+  return new Date(timestamp).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function openProjects(mode) {
+  saveDoc();
+  persistProject();
+  projectsMode = mode || 'list';
+  $('#projects-overlay').hidden = false;
+  renderProjects();
+}
+
+function closeProjects() {
+  $('#projects-overlay').hidden = true;
+  projectsMode = 'list';
+}
+
+function renderProjects() {
+  const grid = $('#projects-grid');
+  const sub = $('#projects-sub');
+  const folderSelect = $('#projects-folder');
+  if (!grid) return;
+  let projects = loadProjects().filter((p) => p.doc);
+  if (projectsMode === 'versions') {
+    folderSelect.hidden = true;
+    const project = projects.find((p) => p.id === (doc && doc.projectId));
+    sub.hidden = false;
+    sub.innerHTML = '';
+    const back = document.createElement('button');
+    back.className = 'link-btn';
+    back.textContent = '← Retour aux présentations';
+    back.addEventListener('click', () => { projectsMode = 'list'; renderProjects(); });
+    sub.appendChild(back);
+    const title = document.createElement('p');
+    title.className = 'projects-subtitle';
+    title.textContent = 'Versions de « ' + ((project && project.title) || 'Sans titre') + ' » (8 max, une par minute de travail)';
+    sub.appendChild(title);
+    const versions = (project && project.versions) || [];
+    if (!versions.length) {
+      const empty = document.createElement('p');
+      empty.className = 'projects-subtitle';
+      empty.textContent = 'Aucune version archivée pour le moment.';
+      sub.appendChild(empty);
+    }
+    versions.slice().reverse().forEach((version) => {
+      const reversedIndex = versions.length - 1 - versions.indexOf(version);
+      const row = document.createElement('div');
+      row.className = 'version-row';
+      const label = document.createElement('span');
+      label.textContent = fmtDate(version.at) + ' — ' + (version.doc.slides ? version.doc.slides.length : '?') + ' diapositive(s)';
+      row.appendChild(label);
+      const restore = document.createElement('button');
+      restore.textContent = 'Restaurer';
+      restore.addEventListener('click', () => restoreVersion(reversedIndex));
+      row.appendChild(restore);
+      sub.appendChild(row);
+    });
+    grid.innerHTML = '';
+    return;
+  }
+  folderSelect.hidden = false;
+  sub.hidden = true;
+  const folders = Array.from(new Set(projects.map((p) => p.folder).filter(Boolean)));
+  folderSelect.innerHTML = '';
+  [['all', 'Tous les dossiers'], ['none', 'Sans dossier']].concat(folders.map((f) => [f, '📁 ' + f])).forEach(([value, label]) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    if (value === projectsFolder) option.selected = true;
+    folderSelect.appendChild(option);
+  });
+  if (projectsSearch) {
+    const q = projectsSearch.toLowerCase();
+    projects = projects.filter((p) => (p.title || '').toLowerCase().includes(q));
+  }
+  if (projectsFolder === 'none') projects = projects.filter((p) => !p.folder);
+  else if (projectsFolder !== 'all') projects = projects.filter((p) => p.folder === projectsFolder);
+  if (projectsSort === 'name') projects.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'fr'));
+  else if (projectsSort === 'created') projects.sort((a, b) => (b.created || 0) - (a.created || 0));
+  else projects.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (b.updated || 0) - (a.updated || 0));
+
+  grid.innerHTML = '';
+  const newCard = document.createElement('button');
+  newCard.className = 'project-card new';
+  newCard.innerHTML = '<b>+ Nouvelle présentation</b><span>Partir d\u2019une page blanche</span>';
+  newCard.addEventListener('click', () => {
+    closeProjects();
+    doc = defaultDoc();
+    doc.projectId = uid();
+    $('#doc-title').value = doc.title;
+    current = 0;
+    selectedId = null;
+    selectionIds = [];
+    history = [snapshot()];
+    historyIndex = 0;
+    commit();
+    renderAll();
+  });
+  grid.appendChild(newCard);
+
+  projects.forEach((project) => {
+    grid.appendChild(projectCard(project));
+  });
+  if (!projects.length) {
+    const empty = document.createElement('p');
+    empty.className = 'projects-subtitle';
+    empty.textContent = projectsSearch ? 'Aucune présentation ne correspond.' : 'Créez votre première présentation !';
+    grid.appendChild(empty);
+  }
+  grid.querySelectorAll('.project-thumb').forEach((thumb) => {
+    const inner = thumb.querySelector('.thumb-inner');
+    if (!inner) return;
+    const scale = (thumb.clientWidth || 240) / SLIDE_W;
+    inner.style.transform = 'scale(' + scale + ')';
+    inner.style.left = Math.max(0, (thumb.clientWidth - SLIDE_W * scale) / 2) + 'px';
+    inner.style.top = Math.max(0, (thumb.clientHeight - SLIDE_H * scale) / 2) + 'px';
+  });
+}
+
+function projectCard(project) {
+  const card = document.createElement('div');
+  card.className = 'project-card';
+  const thumb = document.createElement('div');
+  thumb.className = 'project-thumb';
+  const inner = document.createElement('div');
+  inner.className = 'thumb-inner';
+  try {
+    renderSlideInto(inner, project.doc.slides[0], false);
+  } catch {}
+  thumb.appendChild(inner);
+  const meta = document.createElement('div');
+  meta.className = 'project-meta';
+  const title = document.createElement('b');
+  title.textContent = project.title || 'Sans titre';
+  const info = document.createElement('span');
+  info.textContent = fmtDate(project.updated || Date.now()) + ' · ' + (project.doc.slides ? project.doc.slides.length : 0) + ' diapo(s)' + (project.folder ? ' · 📁 ' + project.folder : '');
+  meta.appendChild(title);
+  meta.appendChild(info);
+  const actions = document.createElement('div');
+  actions.className = 'project-actions';
+  const star = document.createElement('button');
+  star.className = 'icon-btn' + (project.favorite ? ' active' : '');
+  star.title = 'Favori';
+  star.textContent = project.favorite ? '★' : '☆';
+  star.addEventListener('click', (e) => { e.stopPropagation(); toggleFavoriteProject(project.id); });
+  actions.appendChild(star);
+  [['Renommer', () => { if (project.id === (doc && doc.projectId)) renameProjectPrompt(); else { const name = window.prompt('Nouveau nom :', project.title || ''); if (name !== null && name.trim()) { const list = loadProjects(); const p = list.find((x) => x.id === project.id); if (p) { p.title = name.trim(); saveProjects(list); renderProjects(); } } } }],
+   ['Dupliquer', () => duplicateProjectById(project.id)],
+   ['Dossier…', () => setProjectFolder(project.id)],
+   ['Versions', () => { openProjectById(project.id); openProjects('versions'); }],
+   ['Supprimer', () => deleteProjectById(project.id), 'danger'],
+  ].forEach(([label, fn, cls]) => {
+    const btn = document.createElement('button');
+    if (cls) btn.className = cls;
+    btn.textContent = label;
+    btn.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    actions.appendChild(btn);
+  });
+  meta.appendChild(actions);
+  card.appendChild(thumb);
+  card.appendChild(meta);
+  card.addEventListener('click', () => openProjectById(project.id));
+  return card;
+}
+
+const MENUS = [
+  { label: 'Fichier', items: [
+    { label: 'Nouvelle présentation', action: newDoc },
+    { label: 'Mes présentations…', action: () => openProjects() },
+    { sep: true },
+    { label: 'Enregistrer', shortcut: 'Ctrl+S', action: () => { saveDoc(); persistProject(true); toast('Présentation enregistrée.'); } },
+    { label: 'Enregistrer sous…', action: saveProjectAs },
+    { label: 'Renommer…', action: renameProjectPrompt },
+    { label: 'Dupliquer', action: saveProjectAs },
+    { sep: true },
+    { label: 'Restaurer une version…', action: () => openProjects('versions') },
+    { sep: true },
+    { label: 'Importer un .json…', action: () => $('#file-import').click() },
+    { label: 'Exporter un .json…', action: exportJson },
+  ] },
+  { label: 'Modifier', items: [
+    { label: 'Annuler', shortcut: 'Ctrl+Z', action: undo, disabled: () => historyIndex <= 0 },
+    { label: 'Rétablir', shortcut: 'Ctrl+Y', action: redo, disabled: () => historyIndex >= history.length - 1 },
+    { sep: true },
+    { label: 'Couper', shortcut: 'Ctrl+X', action: cutSelected, disabled: noSelection },
+    { label: 'Copier', shortcut: 'Ctrl+C', action: copySelected, disabled: noSelection },
+    { label: 'Coller', shortcut: 'Ctrl+V', action: pasteClipboard, disabled: () => !clipboard },
+    { label: 'Dupliquer', shortcut: 'Ctrl+D', action: duplicateSelected, disabled: noSelection },
+    { label: 'Supprimer', shortcut: 'Suppr', action: deleteSelected, disabled: noSelection },
+    { sep: true },
+    { label: 'Tout sélectionner', shortcut: 'Ctrl+A', action: selectAllElements },
+    { label: 'Grouper', shortcut: 'Ctrl+G', action: groupSelected, disabled: () => selectionElements().length < 2 },
+    { label: 'Dégrouper', shortcut: 'Ctrl+Maj+G', action: ungroupSelected, disabled: () => !selectionElements().some((el) => el.groupId) },
+    { sep: true },
+    { label: 'Verrouiller', action: lockSelected, disabled: noSelection },
+    { label: 'Déverrouiller tout', action: unlockAllElements, disabled: () => !currentSlide().elements.some((el) => el.locked) },
+    { sep: true },
+    { label: 'Copier le style', shortcut: 'Ctrl+Maj+C', action: copyStyle, disabled: noSelection },
+    { label: 'Coller le style', shortcut: 'Ctrl+Maj+V', action: pasteStyle, disabled: () => !styleClipboard || noSelection() },
+  ] },
+  { label: 'Affichage', items: [
+    { label: 'Zoom avant', shortcut: 'Ctrl + molette', action: () => setZoom(0.1) },
+    { label: 'Zoom arrière', action: () => setZoom(-0.1) },
+    { label: 'Zoom 100 %', action: () => { userZoom = 1; fitCanvas(); } },
+    { label: 'Ajuster à l’écran', action: resetZoom },
+    { sep: true },
+    { label: 'Plein écran', action: toggleFullscreen },
+    { sep: true },
+    { label: 'Panneau des diapositives', check: () => !$('#slides-panel').hidden, action: () => { $('#slides-panel').hidden = !$('#slides-panel').hidden; setTimeout(fitCanvas, 0); } },
+    { label: 'Panneau des propriétés', check: () => !$('#props-panel').hidden, action: () => { $('#props-panel').hidden = !$('#props-panel').hidden; setTimeout(fitCanvas, 0); } },
+  ] },
+  { label: 'Insérer', items: [
+    { label: 'Zone de texte', action: () => addElement('text') },
+    { label: 'Titre', action: () => addElement('text', { text: 'Titre de section', fontSize: 44, bold: true, w: 600, h: 70 }) },
+    { label: 'Sous-titre', action: () => addElement('text', { text: 'Sous-titre', fontSize: 24, w: 500, h: 40, opacity: .85 }) },
+    { sep: true },
+    { label: 'Rectangle', action: () => addElement('rect') },
+    { label: 'Ellipse', action: () => addElement('ellipse') },
+    { label: 'Triangle', action: () => addElement('triangle') },
+    { label: 'Étoile', action: () => addElement('star') },
+    { label: 'Ligne', action: () => addElement('line') },
+    { label: 'Flèche', action: () => addElement('arrow') },
+    { label: 'Losange', action: () => addElement('diamond') },
+    { sep: true },
+    { label: 'Tableau 3 × 3', action: () => addElement('table') },
+    { label: 'Diagramme en barres', action: () => addElement('chart') },
+    { label: 'Image depuis l’ordinateur…', action: () => { pendingImageReplace = null; $('#file-image').click(); } },
+    { sep: true },
+    { label: 'Numéro de page', action: insertPageNumber },
+    { label: 'Arrière-plan dégradé…', sub: GRADIENTS.map(([name, css]) => ({ label: name, action: () => applyGradient(css) })) },
+  ] },
+  { label: 'Texte', items: [
+    { label: 'Police…', disabled: () => !textSelection(), sub: FONT_OPTIONS.map((font) => ({ label: font, action: () => { const el = textSelection(); if (el) patchElement(el.id, { fontFamily: font }, { commit: true }); } })) },
+    { label: 'Taille + 10 %', disabled: () => !textSelection(), action: () => scaleTextFont(1.1) },
+    { label: 'Taille − 10 %', disabled: () => !textSelection(), action: () => scaleTextFont(0.9) },
+    { sep: true },
+    { label: 'Gras', check: () => Boolean(textSelection() && textSelection().bold), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { bold: !el.bold }, { commit: true }); } },
+    { label: 'Italique', check: () => Boolean(textSelection() && textSelection().italic), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { italic: !el.italic }, { commit: true }); } },
+    { label: 'Souligné', check: () => Boolean(textSelection() && textSelection().underline), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { underline: !el.underline }, { commit: true }); } },
+    { sep: true },
+    { label: 'Aligner à gauche', check: () => Boolean(textSelection() && textSelection().align === 'left'), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { align: 'left' }, { commit: true }); } },
+    { label: 'Aligner au centre', check: () => Boolean(textSelection() && textSelection().align === 'center'), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { align: 'center' }, { commit: true }); } },
+    { label: 'Aligner à droite', check: () => Boolean(textSelection() && textSelection().align === 'right'), disabled: () => !textSelection(), action: () => { const el = textSelection(); if (el) patchElement(el.id, { align: 'right' }, { commit: true }); } },
+    { sep: true },
+    { label: 'Interligne +', disabled: () => !textSelection(), action: () => bumpText('lineHeight', 0.1, 0.8, 2.4) },
+    { label: 'Interligne −', disabled: () => !textSelection(), action: () => bumpText('lineHeight', -0.1, 0.8, 2.4) },
+    { label: 'Espacement +', disabled: () => !textSelection(), action: () => bumpText('letterSpacing', 1, 0, 24) },
+    { label: 'Espacement −', disabled: () => !textSelection(), action: () => bumpText('letterSpacing', -1, 0, 24) },
+  ] },
+  { label: 'Éléments', items: [
+    { label: 'Premier plan', action: () => reorderElement(selectedId, 9999), disabled: noSelection },
+    { label: 'Avancer', action: () => reorderElement(selectedId, 1), disabled: noSelection },
+    { label: 'Reculer', action: () => reorderElement(selectedId, -1), disabled: noSelection },
+    { label: 'Arrière-plan', action: () => reorderElement(selectedId, -9999), disabled: noSelection },
+    { sep: true },
+    { label: 'Aligner à gauche', action: () => alignElement(findElement(selectedId), 'left'), disabled: noSelection },
+    { label: 'Centrer horizontalement', action: () => alignElement(findElement(selectedId), 'hcenter'), disabled: noSelection },
+    { label: 'Aligner à droite', action: () => alignElement(findElement(selectedId), 'right'), disabled: noSelection },
+    { label: 'Aligner en haut', action: () => alignElement(findElement(selectedId), 'top'), disabled: noSelection },
+    { label: 'Centrer verticalement', action: () => alignElement(findElement(selectedId), 'vcenter'), disabled: noSelection },
+    { label: 'Aligner en bas', action: () => alignElement(findElement(selectedId), 'bottom'), disabled: noSelection },
+  ] },
+  { label: 'Position', items: [
+    { label: 'Centrer sur la diapositive', action: () => { const el = findElement(selectedId); if (el) { alignElement(el, 'hcenter'); alignElement(el, 'vcenter'); } }, disabled: noSelection },
+    { label: 'Plein cadre (toute la diapo)', action: () => { const el = findElement(selectedId); if (el) patchElement(el.id, { x: 0, y: 0, w: SLIDE_W, h: SLIDE_H }, { commit: true }); }, disabled: noSelection },
+    { sep: true },
+    { label: 'Rotation +15°', action: () => { const el = findElement(selectedId); if (el) patchElement(el.id, { rotation: (el.rotation + 15) % 360 }, { commit: true }); }, disabled: noSelection },
+    { label: 'Rotation −15°', action: () => { const el = findElement(selectedId); if (el) patchElement(el.id, { rotation: (el.rotation + 345) % 360 }, { commit: true }); }, disabled: noSelection },
+    { sep: true },
+    { label: 'Ombre portée', check: () => Boolean(findElement(selectedId) && findElement(selectedId).shadow), disabled: noSelection, action: () => { const el = findElement(selectedId); if (el) patchElement(el.id, { shadow: !el.shadow }, { commit: true }); } },
+  ] },
+  { label: 'Animations', items: ELEMENT_ANIMS.filter(([value]) => value !== 'none').map(([value, label]) => (
+    { label: label, check: () => Boolean(findElement(selectedId) && findElement(selectedId).anim === value), disabled: noSelection, action: () => { patchElement(selectedId, { anim: value }, { commit: true }); previewAnimation(findElement(selectedId)); } }
+  )).concat([
+    { sep: true },
+    { label: 'Ordre d’apparition…', disabled: noSelection, sub: [['0', 'Immédiat'], ['1', '+1 temps'], ['2', '+2 temps'], ['3', '+3 temps']].map(([v, l]) => ({ label: l, action: () => patchElement(selectedId, { animOrder: Number(v) }, { commit: true }) })) },
+    { label: 'Aperçu de l’animation', disabled: () => noSelection() || !(findElement(selectedId) || {}).anim, action: () => previewAnimation(findElement(selectedId)) },
+    { label: 'Retirer l’animation', disabled: noSelection, action: () => patchElement(selectedId, { anim: 'none' }, { commit: true }) },
+    { sep: true },
+    { label: 'Transition de la diapositive…', sub: TRANSITIONS.map(([value, label]) => ({ label: label, action: () => { currentSlide().transition = value; saveDoc(); } })) },
+  ]) },
+  { label: 'Présentation', items: [
+    { label: 'Lancer depuis le début', shortcut: 'F5', action: presentFromStart },
+    { label: 'Lancer de la diapositive courante', action: present },
+  ] },
+  { label: 'Partager', items: [
+    { label: 'Copier la présentation (JSON)', action: () => {
+      const payload = JSON.stringify({ app: 'diapos', version: 1, doc }, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(payload).then(() => toast('Présentation copiée dans le presse-papiers.'), () => toast('Copie impossible dans ce navigateur.'));
+      } else toast('Copie impossible dans ce navigateur.');
+    } },
+    { label: 'Exporter le fichier (.json)…', action: exportJson },
+    { label: 'Imprimer / PDF', action: printDoc },
+  ] },
+  { label: 'Exporter', items: [
+    { label: 'Image PNG (diapositive)', action: exportPng },
+    { label: 'PDF / Impression…', action: printDoc },
+    { label: 'Document JSON (.json)…', action: exportJson },
+  ] },
+  { label: 'Paramètres', items: [
+    { label: 'Clé API Mistral…', action: () => { dismissWelcome(); openAi(); } },
+    { sep: true },
+    { label: 'Raccourcis clavier', shortcut: 'F1', action: openHelp },
+    { label: 'Mes présentations…', action: () => openProjects() },
+    { sep: true },
+    { label: 'Effacer toutes les données locales', danger: true, action: wipeAllData },
+  ] },
+];
+
+let openMenuIndex = null;
+let menuHoverArmed = false;
+document.addEventListener('pointermove', () => { menuHoverArmed = true; }, true);
+let menuDropdown = null;
+
+function buildMenubar() {
+  const bar = $('#menubar');
+  if (!bar) return;
+  MENUS.forEach((menu, index) => {
+    const btn = document.createElement('button');
+    btn.className = 'menubar-btn';
+    btn.textContent = menu.label;
+    btn.dataset.index = String(index);
+    btn.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleMenu(index);
+    });
+    btn.addEventListener('pointerenter', () => {
+      if (menuHoverArmed && openMenuIndex !== null && openMenuIndex !== index) toggleMenu(index);
+    });
+    bar.appendChild(btn);
+  });
+}
+
+function toggleMenu(index) {
+  menuHoverArmed = false;
+  if (openMenuIndex === index) { closeMenu(); return; }
+  closeMenu();
+  openMenuIndex = index;
+  const btn = document.querySelectorAll('#menubar .menubar-btn')[index];
+  if (!btn) return;
+  btn.classList.add('open');
+  menuDropdown = buildDropdown(MENUS[index].items, false);
+  menuDropdown.style.left = btn.getBoundingClientRect().left + 'px';
+  document.body.appendChild(menuDropdown);
+}
+
+function buildDropdown(items, nested) {
+  const box = document.createElement('div');
+  box.className = 'menu-dropdown' + (nested ? ' nested' : '');
+  items.forEach((item) => {
+    if (item.sep) {
+      const s = document.createElement('div');
+      s.className = 'menu-sep';
+      box.appendChild(s);
+      return;
+    }
+    const row = document.createElement('button');
+    row.className = 'menu-item' + (item.danger ? ' danger' : '');
+    const disabled = item.disabled && item.disabled();
+    if (disabled) row.classList.add('disabled');
+    const label = document.createElement('span');
+    label.className = 'menu-label';
+    label.textContent = item.label;
+    row.appendChild(label);
+    if (item.check) {
+      const c = document.createElement('span');
+      c.className = 'menu-check';
+      c.textContent = item.check() ? '✓' : '';
+      row.appendChild(c);
+    }
+    if (item.sub) {
+      const arrow = document.createElement('span');
+      arrow.className = 'menu-arrow';
+      arrow.textContent = '›';
+      row.appendChild(arrow);
+      row.addEventListener('pointerenter', () => {
+        box.querySelectorAll('.menu-dropdown.nested').forEach((n) => n.remove());
+        const sub = buildDropdown(item.sub, true);
+        const r = row.getBoundingClientRect();
+        sub.style.left = Math.max(r.right - 6, 60) + 'px';
+        sub.style.top = r.top + 'px';
+        box.appendChild(sub);
+      });
+    } else if (item.shortcut) {
+      const k = document.createElement('span');
+      k.className = 'menu-shortcut';
+      k.textContent = item.shortcut;
+      row.appendChild(k);
+    }
+    if (!disabled && !item.sub) {
+      row.addEventListener('click', () => {
+        closeMenu();
+        item.action();
+      });
+    }
+    box.appendChild(row);
+  });
+  return box;
+}
+
+function closeMenu() {
+  openMenuIndex = null;
+  if (menuDropdown) { menuDropdown.remove(); menuDropdown = null; }
+  document.querySelectorAll('#menubar .menubar-btn.open').forEach((btn) => btn.classList.remove('open'));
 }
 
 function bindEvents() {
@@ -2074,7 +3111,18 @@ function bindEvents() {
 
   document.addEventListener('pointerdown', (event) => {
     if (!event.target.closest('#context-menu')) hideContextMenu();
+    if (!event.target.closest('.menu-dropdown') && !event.target.closest('#menubar')) closeMenu();
   }, true);
+
+  buildMenubar();
+  $('#projects-close').addEventListener('click', closeProjects);
+  $('#projects-overlay').addEventListener('click', (event) => {
+    if (event.target.id === 'projects-overlay') closeProjects();
+  });
+  $('#projects-search').addEventListener('input', () => { projectsSearch = $('#projects-search').value; renderProjects(); });
+  $('#projects-sort').addEventListener('change', () => { projectsSort = $('#projects-sort').value; renderProjects(); });
+  $('#projects-folder').addEventListener('change', () => { projectsFolder = $('#projects-folder').value; renderProjects(); });
+  $('#w-projects').addEventListener('click', () => openProjects());
 
   $('#context-menu').addEventListener('click', (event) => {
     const action = event.target.closest('[data-ctx]');
@@ -2082,13 +3130,13 @@ function bindEvents() {
     const id = contextTargetId;
     hideContextMenu();
     if (action.dataset.ctx === 'duplicate') {
-      selectedId = id;
+      select(id);
       duplicateSelected();
     } else if (action.dataset.ctx === 'copy') {
-      selectedId = id;
+      select(id);
       copySelected();
     } else if (action.dataset.ctx === 'delete') {
-      selectedId = id;
+      select(id);
       deleteSelected();
     } else if (action.dataset.ctx === 'front') {
       reorderElement(id, 9999);
@@ -2200,15 +3248,18 @@ function bindEvents() {
   $('#doc-title').addEventListener('input', () => {
     doc.title = $('#doc-title').value;
     saveDoc();
+    persistProject();
   });
 }
 
 function init() {
   doc = loadDoc() || defaultDoc();
+  if (!doc.projectId) doc.projectId = uid();
   history = [snapshot()];
   historyIndex = 0;
   bindEvents();
   renderAll();
+  persistProject();
   showWelcome(false);
 }
 

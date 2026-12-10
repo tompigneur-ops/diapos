@@ -13,6 +13,36 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 
 ## Fonctionnalités
 
+### 🗂️ Barre de menus complète (v7)
+
+- **12 menus déroulants** façon logiciel professionnel : Fichier, Modifier, Affichage, Insérer, Texte, Éléments, Position, Animations, Présentation, Partager, Exporter, Paramètres
+- Sous-menus en cascade (polices, dégradés, ordre d'apparition, transitions), raccourcis affichés, coches d'état, éléments désactivés quand l'action ne s'applique pas
+- Navigation au survol d'un menu à l'autre, fermeture par Échap ou clic extérieur
+
+### 📁 Gestionnaire de projets « Mes présentations » (v7)
+
+- Créer, ouvrir, **enregistrer sous**, renommer, dupliquer, supprimer
+- **Versions automatiques** : jusqu'à 8 instantanés par projet, restaurables en un clic
+- **Dossiers**, recherche, tri (modification / création / nom), **favoris**
+- **Miniatures** des diapositives sur chaque carte de projet
+- Sauvegarde automatique permanente dans le navigateur (menu Fichier → Mes présentations, ou Ctrl+O)
+
+### ✋ Édition avancée (v7)
+
+- **Multi-sélection** : Ctrl+clic pour ajouter des éléments à la sélection, tout déplacer / aligner / supprimer d'un coup
+- **Groupes** : Ctrl+G pour grouper, Ctrl+Maj+G pour dégrouper — cliquer un élément sélectionne tout son groupe
+- **Verrouiller** un élément (plus cliquable, contour pointillé)
+- **Copier / coller le style** (Ctrl+Maj+C / Ctrl+Maj+V) : la mise en forme d'un texte s'applique à une forme et inversement
+- Panneau latéral intelligent : chaque élément affiche ses propres propriétés (les textes gagnent **interligne** et **espacement** des lettres)
+
+### 🧱 Nouveaux éléments (v7)
+
+- **Ligne, flèche, losange** (rendu vectoriel net)
+- **Tableau 3 × 3** éditable cellule par cellule
+- **Diagramme en barres** avec valeurs modifiables
+- **Numéro de page** automatique et **arrière-plans dégradés** depuis le menu Insérer
+- Export PNG / PDF fidèle : tableaux, graphiques et dégradés inclus
+
 ### 🎬 Animations des éléments (v6)
 
 - **9 effets en un clic** : Fondu, Apparition (montée), Glissement, Zoom, Rebond, Machine à écrire, Dévoilement, Flottement
@@ -77,6 +107,11 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 | Flèches (+ Maj) | Déplacer de 1 px (10 px) |
 | Entrée / Échap | Valider / quitter l'édition de texte |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copier / couper / coller |
+| Ctrl+Maj+C / Ctrl+Maj+V | Copier / coller le style |
+| Ctrl+A | Tout sélectionner |
+| Ctrl+G / Ctrl+Maj+G | Grouper / dégrouper |
+| Ctrl+S | Enregistrer |
+| Ctrl+O | Mes présentations |
 | `[` / `]` | Reculer / avancer le calque |
 | Double-clic (fond) | Nouvelle zone de texte |
 | F1 ou ? | Aide raccourcis |

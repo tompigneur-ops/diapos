@@ -13,6 +13,19 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 
 ## Fonctionnalités
 
+### ✨ Assistant IA (Mistral)
+
+- **Générer une diapositive** : décrivez votre sujet, l'IA construit titre + points clés
+- **Présentation complète** : 5 diapositives structurées d'un coup (intro → conclusion)
+- **Améliorer le texte sélectionné** : réécriture percutante en un clic
+- Clé API Mistral à coller dans l'assistant : elle reste dans votre navigateur (localStorage), jamais dans le code
+- Modèle : `mistral-small-latest` via api.mistral.ai
+
+### 🏠 Accueil guidé
+
+- Écran de bienvenue au premier lancement : créer avec l'IA, voir un exemple complet, ou partir de zéro
+- Présentation d'exemple prête à modifier en 1 clic
+
 - **Éditeur** : titres, textes, formes (rectangle, ellipse, triangle, étoile…), images
 - **Modèles de mise en page** : Titre, Titre + texte, Deux colonnes, Citation, Chiffre clé, Compte rendu, Vierge
 - **6 thèmes de couleurs** : Aurore, Océan, Forêt, Coucher, Graphite, Lumineux
@@ -51,6 +64,7 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 | F1 ou ? | Aide raccourcis |
 | Clic droit | Menu contextuel de l'élément |
 | Ctrl + molette | Zoom |
+| Échap | Ferme aide / assistant / menus |
 | F5 | Lancer / quitter la présentation |
 
 ## Fichiers

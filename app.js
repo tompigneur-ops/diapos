@@ -1110,6 +1110,8 @@ function present() {
 function renderPresent() {
   const stage = $('#present-stage');
   stage.innerHTML = '';
+  const count = $('#present-count');
+  if (count) count.textContent = (presentIndex + 1) + ' / ' + doc.slides.length;
   const slide = doc.slides[presentIndex];
   const scale = Math.min((window.innerWidth * 0.92) / SLIDE_W, (window.innerHeight * 0.92) / SLIDE_H);
   const scaler = document.createElement('div');
@@ -1128,12 +1130,217 @@ function renderPresent() {
 function closePresent() {
   $('#present-overlay').hidden = true;
   $('#present-stage').innerHTML = '';
+  const count = $('#present-count');
+  if (count) count.textContent = '';
   goToSlide(presentIndex);
 }
 
 function presentNext(offset) {
   presentIndex = clamp(presentIndex + offset, 0, doc.slides.length - 1);
   renderPresent();
+}
+
+const AI_KEY_STORAGE = 'diapos-ai-key';
+const AI_URL = 'https://api.mistral.ai/v1/chat/completions';
+
+function getAiKey() {
+  try { return localStorage.getItem(AI_KEY_STORAGE) || ''; } catch { return ''; }
+}
+
+function saveAiKey(key) {
+  try {
+    if (key) localStorage.setItem(AI_KEY_STORAGE, key);
+    else localStorage.removeItem(AI_KEY_STORAGE);
+  } catch {}
+  updateAiKeyState();
+}
+
+function updateAiKeyState() {
+  const el = $('#ai-key-state');
+  if (el) el.textContent = getAiKey() ? '· clé enregistrée ✓' : '· aucune clé';
+}
+
+function aiStatus(message, isError, loading) {
+  const box = $('#ai-status');
+  box.hidden = false;
+  box.classList.toggle('error', Boolean(isError));
+  box.innerHTML = '';
+  if (loading) {
+    const spin = document.createElement('div');
+    spin.className = 'spinner';
+    box.appendChild(spin);
+  }
+  box.appendChild(document.createTextNode(message));
+}
+
+function aiHideStatus() {
+  $('#ai-status').hidden = true;
+}
+
+async function aiChat(messages, maxTokens) {
+  const key = getAiKey();
+  if (!key) throw new Error('NO_KEY');
+  const res = await fetch(AI_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+    body: JSON.stringify({
+      model: 'mistral-small-latest',
+      messages,
+      temperature: 0.7,
+      max_tokens: maxTokens || 1200,
+    }),
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  return data.choices[0].message.content;
+}
+
+function parseAiJson(raw) {
+  const cleaned = raw.replace(/```json|```/g, '').trim();
+  const start = cleaned.search(/[[{]/);
+  if (start < 0) throw new Error('BAD_JSON');
+  return JSON.parse(cleaned.slice(start));
+}
+
+function aiSlideToSlide(spec) {
+  const bullets = (spec.bullets || []).map((b) => '— ' + b).join('\n');
+  const elements = [];
+  if (spec.title) {
+    elements.push(text(spec.title, 96, 80, 768, 80, activeTheme.text, 'Georgia', 42, true));
+    elements.push(shape('rect', 96, 168, 76, 6, activeTheme.accent));
+  }
+  if (bullets) elements.push(text(bullets, 96, 210, 720, 260, activeTheme.text, 'Arial', 22, false, 0.9));
+  return { background: activeTheme.bg, elements };
+}
+
+async function aiGenerate(mode) {
+  const prompt = $('#ai-prompt').value.trim();
+  if (!prompt) {
+    aiStatus('Décrivez d’abord votre sujet dans le champ ci-dessus.', true);
+    return;
+  }
+  aiStatus('L’IA réfléchit…', false, true);
+  try {
+    if (mode === 'improve') {
+      const el = findElement(selectedId);
+      if (!el || el.type !== 'text') {
+        aiStatus('Sélectionnez d’abord un texte sur la diapositive.', true);
+        return;
+      }
+      const improved = await aiChat([
+        { role: 'system', content: 'Tu es un assistant de rédaction. Réécris le texte fourni pour qu’il soit plus percutant et concis. Réponds uniquement par le texte réécrit, sans commentaire, en français, sans guillemets englobants.' },
+        { role: 'user', content: el.text },
+      ], 400);
+      const clean = improved.trim().replace(/^"|"$/g, '');
+      patchElement(el.id, { text: clean }, { skipProps: true, commit: true });
+      aiHideStatus();
+      closeAi();
+      toast('Texte amélioré par l’IA (Ctrl+Z pour annuler).');
+      return;
+    }
+    const count = mode === 'deck' ? 5 : 1;
+    const schema = mode === 'deck'
+      ? '[{"title":"…","bullets":["…","…"]}] (exactement ' + count + ' objets, du premier au dernier plan)' 
+      : '{"title":"…","bullets":["…","…","…"]}';
+    const raw = await aiChat([
+      { role: 'system', content: 'Tu es un assistant de création de présentations. Réponds UNIQUEMENT avec du JSON valide (aucun texte autour), en français, style concis et professionnel : ' + schema },
+      { role: 'user', content: prompt },
+    ], mode === 'deck' ? 1600 : 600);
+    const parsed = parseAiJson(raw);
+    const specs = Array.isArray(parsed) ? parsed : [parsed];
+    if (mode === 'deck') {
+      doc.slides = doc.slides.filter((slide, i) => i === 0 && slide.elements.length > 0);
+      current = 0;
+    }
+    specs.forEach((spec) => {
+      doc.slides.push(aiSlideToSlide(spec));
+    });
+    goToSlide(doc.slides.length - specs.length);
+    commit();
+    renderAll();
+    aiHideStatus();
+    closeAi();
+    toast(mode === 'deck'
+      ? specs.length + ' diapositives générées par l’IA (Ctrl+Z pour annuler).'
+      : 'Diapositive générée par l’IA (Ctrl+Z pour annuler).');
+  } catch (error) {
+    if (error.message === 'NO_KEY') {
+      aiStatus('Une clé API Mistral est nécessaire. Collez-la ci-dessous — elle reste dans votre navigateur.', true);
+      $('#ai-key-row').hidden = false;
+      $('#ai-key').focus();
+    } else if (error.message.startsWith('HTTP 401') || error.message.startsWith('HTTP 403')) {
+      aiStatus('Clé refusée par l’API Mistral. Vérifiez-la ci-dessous.', true);
+      $('#ai-key-row').hidden = false;
+    } else if (error.message === 'BAD_JSON') {
+      aiStatus('L’IA a renvoyé une réponse inattendue. Réessayez.', true);
+    } else {
+      aiStatus('Connexion à l’IA impossible : ' + error.message, true);
+    }
+  }
+}
+
+function openAi() {
+  $('#ai-overlay').hidden = false;
+  updateAiKeyState();
+  if (!getAiKey()) $('#ai-key-row').hidden = false;
+  else $('#ai-key-row').hidden = true;
+  $('#ai-prompt').focus();
+}
+
+function closeAi() {
+  $('#ai-overlay').hidden = true;
+}
+
+function demoDeck() {
+  const theme = THEMES.find((t) => t.name === 'Océan');
+  activeTheme = theme;
+  doc = {
+    title: 'Lancement — Application mobile',
+    slides: [
+      { background: theme.bg, transition: 'fade', elements: [
+        shape('rect', 96, 250, 120, 10, theme.accent),
+        text('Bienvenue à bord', 96, 280, 700, 90, theme.text, 'Georgia', 58, true),
+        text('Une démonstration de ce que vous pouvez créer en 2 minutes', 96, 390, 640, 50, theme.text, 'Arial', 22, false, 0.75),
+        shape('ellipse', 640, 120, 220, 220, theme.accent),
+        shape('ellipse', 760, 60, 90, 90, theme.accent2),
+      ] },
+      { background: theme.bg, transition: 'slide-left', elements: [
+        text('Notre feuille de route', 96, 80, 640, 70, theme.text, 'Georgia', 40, true),
+        shape('rect', 96, 158, 72, 6, theme.accent),
+        text('— Prototype validé en juin\n— Bêta privée en juillet\n— Lancement public en septembre', 96, 210, 620, 200, theme.text, 'Arial', 24, false, 0.9),
+      ] },
+      { background: theme.bg, transition: 'zoom', elements: [
+        shape('rect', 96, 96, 120, 10, theme.accent2),
+        text('98 %', 96, 140, 500, 150, theme.accent, 'Impact', 110),
+        text('des bêta-testeurs recommandent l’application', 96, 310, 460, 60, theme.text, 'Arial', 24, false, 0.85),
+        shape('ellipse', 640, 170, 240, 240, theme.accent),
+      ] },
+      { background: theme.bg, transition: 'slide-up', elements: [
+        shape('ellipse', 100, 200, 64, 64, theme.accent),
+        text('« Une idée vaut mieux quand elle est bien présentée. »', 130, 210, 700, 160, theme.text, 'Georgia', 38, false, 1, true),
+        text('— À vous de jouer : double-cliquez n’importe où pour écrire', 130, 400, 640, 40, theme.text, 'Arial', 20, false, 0.7),
+      ] },
+    ],
+  };
+  doc.title = 'Exemple — Lancement application';
+  $('#doc-title').value = doc.title;
+  current = 0;
+  selectedId = null;
+  history = [snapshot()];
+  historyIndex = 0;
+  commit();
+  renderAll();
+}
+
+function showWelcome(force) {
+  let seen = false;
+  try { seen = localStorage.getItem('diapos-welcomed') === '1'; } catch {}
+  if (force || !seen) $('#welcome-overlay').hidden = false;
+}
+
+function dismissWelcome() {
+  try { localStorage.setItem('diapos-welcomed', '1'); } catch {}
+  $('#welcome-overlay').hidden = true;
 }
 
 function exportJson() {
@@ -1390,6 +1597,16 @@ function onKeydown(event) {
     return;
   }
 
+  if (!$('#ai-overlay').hidden) {
+    if (event.key === 'Escape') closeAi();
+    return;
+  }
+
+  if (!$('#welcome-overlay').hidden) {
+    if (event.key === 'Escape') dismissWelcome();
+    return;
+  }
+
   if (event.key === 'F1' || (event.key === '?' && !typing)) {
     event.preventDefault();
     openHelp();
@@ -1503,6 +1720,24 @@ function bindEvents() {
   $('#zoom-out').addEventListener('click', () => setZoom(-0.1));
   $('#zoom-reset').addEventListener('click', resetZoom);
   $('#btn-help').addEventListener('click', openHelp);
+  $('#btn-ai').addEventListener('click', () => { dismissWelcome(); openAi(); });
+  $('#ai-close').addEventListener('click', closeAi);
+  $('#ai-overlay').addEventListener('click', (event) => {
+    if (event.target.id === 'ai-overlay') closeAi();
+  });
+  $('#ai-key-save').addEventListener('click', () => {
+    const value = $('#ai-key').value.trim();
+    saveAiKey(value);
+    $('#ai-key').value = '';
+    toast(value ? 'Clé enregistrée dans ce navigateur.' : 'Clé supprimée.');
+  });
+  $('#ai-gen-slide').addEventListener('click', () => aiGenerate('slide'));
+  $('#ai-gen-deck').addEventListener('click', () => aiGenerate('deck'));
+  $('#ai-improve').addEventListener('click', () => aiGenerate('improve'));
+  $('#w-blank').addEventListener('click', dismissWelcome);
+  $('#w-demo').addEventListener('click', () => { dismissWelcome(); demoDeck(); toast('Exemple chargé — explorez et modifiez tout !'); });
+  $('#w-ai').addEventListener('click', () => { dismissWelcome(); openAi(); });
+  $('#w-skip').addEventListener('click', dismissWelcome);
   $('#help-overlay').addEventListener('click', (event) => {
     if (event.target.id === 'help-overlay') closeHelp();
   });
@@ -1581,6 +1816,7 @@ function init() {
   historyIndex = 0;
   bindEvents();
   renderAll();
+  showWelcome(false);
 }
 
 init();

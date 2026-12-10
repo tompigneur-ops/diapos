@@ -641,3 +641,175 @@ aside {
   left: 0;
   width: 100%;
 }
+
+.ai-btn {
+  background: linear-gradient(135deg, #d946ef, #8b5cf6);
+  border-color: #e879f9;
+  box-shadow: 0 2px 14px rgba(217, 70, 239, .3);
+  font-weight: 600;
+}
+
+.ai-btn:hover { background: linear-gradient(135deg, #e879f9, #a78bfa); border-color: #f0abfc; }
+
+#welcome-overlay, #ai-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  background: rgba(11, 8, 18, .82);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#welcome-card {
+  width: min(640px, 92vw);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 34px 36px 26px;
+  text-align: center;
+  box-shadow: var(--shadow-2);
+  position: relative;
+  overflow: hidden;
+}
+
+.welcome-glow {
+  position: absolute;
+  inset: -40% -20% auto;
+  height: 70%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(139, 92, 246, .28), transparent 70%);
+  pointer-events: none;
+}
+
+#welcome-card h1 {
+  font-size: 34px;
+  margin: 0 0 6px;
+  background: linear-gradient(120deg, #fff, #c4b5fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+#welcome-card h1 span { -webkit-text-fill-color: var(--accent-2); font-weight: 400; }
+
+.tagline { color: var(--muted); font-size: 14px; margin: 0 0 24px; position: relative; }
+
+.welcome-actions { display: flex; flex-direction: column; gap: 10px; position: relative; }
+
+.welcome-card-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+.welcome-card-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 4px 24px rgba(139, 92, 246, .25);
+}
+
+.welcome-card-btn b { font-size: 15px; }
+.welcome-card-btn span { color: var(--muted); font-size: 12.5px; }
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-top: 18px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-btn:hover { color: var(--accent-2); background: none; }
+
+#ai-card {
+  width: min(520px, 92vw);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px 24px 22px;
+  box-shadow: var(--shadow-2);
+}
+
+.ai-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ai-head h3 { margin: 0; font-size: 17px; }
+#ai-close { width: 30px; padding: 5px 0; border-radius: 50%; }
+
+.ai-body { display: flex; flex-direction: column; gap: 10px; }
+
+.ai-label { color: var(--muted); font-size: 12px; }
+
+#ai-prompt, .ai-key-line input {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+#ai-prompt:focus, .ai-key-line input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.ai-actions { display: flex; gap: 8px; }
+.ai-actions button { flex: 1; }
+
+.sep-line { height: 1px; background: var(--border-soft); margin: 4px 0; }
+
+#ai-improve.wide { width: 100%; }
+
+#ai-key-row { display: flex; flex-direction: column; gap: 6px; }
+#ai-key-row[hidden] { display: none; }
+
+.ai-key-line { display: flex; gap: 8px; }
+.ai-key-line input { flex: 1; }
+#ai-key-state { color: var(--accent-2); }
+
+.ai-note { color: var(--muted); font-size: 11px; margin: 0; line-height: 1.5; }
+
+#ai-status {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#ai-status.error { background: rgba(244, 63, 94, .12); border-color: var(--danger); }
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid rgba(255, 255, 255, .25);
+  border-top-color: var(--accent-2);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+#present-count {
+  position: fixed;
+  bottom: 18px;
+  right: 22px;
+  color: #6d5f8d;
+  font-size: 12px;
+  z-index: 101;
+}

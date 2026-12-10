@@ -18,6 +18,7 @@
     <button id="btn-export" title="Exporter en .json">Exporter</button>
     <button id="btn-png" title="Exporter la diapositive courante en PNG">PNG</button>
     <button id="btn-print" title="Imprimer / Exporter en PDF">PDF</button>
+    <button id="btn-ai" class="ai-btn" title="Assistant IA">✨ Assistant IA</button>
     <button id="btn-help" title="Raccourcis clavier (?)">?</button>
     <button id="btn-present" class="primary" title="Mode présentation">▶ Présenter</button>
   </div>
@@ -65,6 +66,7 @@
 <div id="present-overlay" hidden>
   <div id="present-stage"></div>
   <div id="present-hint">← &nbsp;→ pour naviguer · Échap pour quitter</div>
+  <div id="present-count"></div>
 </div>
 
 <div id="context-menu" hidden>
@@ -97,6 +99,57 @@
       <tr><td>Présentation</td><td><kbd>F5</kbd> puis <kbd>←</kbd><kbd>→</kbd></td></tr>
     </table>
     <button id="help-close">Fermer (Échap)</button>
+  </div>
+</div>
+
+<div id="welcome-overlay" hidden>
+  <div id="welcome-card">
+    <div class="welcome-glow"></div>
+    <h1>Diapos <span>studio</span></h1>
+    <p class="tagline">Créez des présentations magnifiques en quelques minutes. Sans apprentissage, sans friction.</p>
+    <div class="welcome-actions">
+      <button class="welcome-card-btn" id="w-ai">
+        <b>✨ Créer avec l'IA</b>
+        <span>Décrivez votre sujet, l'assistant construit les diapositives</span>
+      </button>
+      <button class="welcome-card-btn" id="w-demo">
+        <b>🎨 Voir un exemple</b>
+        <span>Une présentation complète générée pour vous</span>
+      </button>
+      <button class="welcome-card-btn" id="w-blank">
+        <b>📄 Partir de zéro</b>
+        <span>Un canvas vierge et tous les outils</span>
+      </button>
+    </div>
+    <button id="w-skip" class="link-btn">Reprendre ma présentation en cours →</button>
+  </div>
+</div>
+
+<div id="ai-overlay" hidden>
+  <div id="ai-card">
+    <div class="ai-head">
+      <h3>✨ Assistant IA</h3>
+      <button id="ai-close" title="Fermer">✕</button>
+    </div>
+    <div class="ai-body">
+      <label class="ai-label">De quoi voulez-vous parler ?</label>
+      <textarea id="ai-prompt" rows="3" placeholder="Ex. : le lancement de notre nouvelle application mobile en septembre"></textarea>
+      <div class="ai-actions">
+        <button id="ai-gen-slide" class="primary">Générer une diapositive</button>
+        <button id="ai-gen-deck">Présentation complète</button>
+      </div>
+      <div class="sep-line"></div>
+      <button id="ai-improve" class="wide">✨ Améliorer le texte sélectionné</button>
+      <div id="ai-status" hidden></div>
+      <div id="ai-key-row">
+        <label class="ai-label">Clé API Mistral <span id="ai-key-state"></span></label>
+        <div class="ai-key-line">
+          <input id="ai-key" type="password" placeholder="Collez votre clé (mstrl_…)" spellcheck="false">
+          <button id="ai-key-save">Enregistrer</button>
+        </div>
+        <p class="ai-note">La clé reste dans votre navigateur (localStorage), elle n'est jamais envoyée ailleurs qu'à api.mistral.ai.</p>
+      </div>
+    </div>
   </div>
 </div>
 

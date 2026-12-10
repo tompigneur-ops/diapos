@@ -93,6 +93,186 @@ const ELEMENT_DEFAULTS = {
 
 const SHAPE_TYPES = new Set(['rect', 'ellipse', 'triangle', 'star']);
 
+const ELEMENT_ANIMS = [
+  ['none', 'Aucune'],
+  ['fade', 'Fondu'],
+  ['rise', 'Apparition'],
+  ['slide', 'Glissement'],
+  ['zoom', 'Zoom'],
+  ['bounce', 'Rebond'],
+  ['typewriter', 'Machine à écrire'],
+  ['reveal', 'Dévoilement'],
+  ['float', 'Flottement'],
+];
+
+const GRADIENTS = [
+  ['Aurore', 'linear-gradient(135deg, #1d1130 0%, #3b1d6e 55%, #8b5cf6 100%)'],
+  ['Océan', 'linear-gradient(135deg, #0c2431 0%, #134e5e 60%, #22b8cf 100%)'],
+  ['Forêt', 'linear-gradient(135deg, #0f2a1a 0%, #1d5c3a 60%, #34c98e 100%)'],
+  ['Coucher', 'linear-gradient(135deg, #2d0f1e 0%, #7a1f3d 55%, #f43f5e 100%)'],
+  ['Graphite', 'linear-gradient(135deg, #101114 0%, #2a2d36 60%, #4a5060 100%)'],
+  ['Pêche', 'linear-gradient(135deg, #fff1eb 0%, #ffd3a5 100%)'],
+  ['Menthe', 'linear-gradient(135deg, #f0fff4 0%, #a8e6cf 100%)'],
+  ['Soleil', 'linear-gradient(135deg, #fef9d7 0%, #f6d365 55%, #fda085 100%)'],
+];
+
+function anim(el, name, order) {
+  el.anim = name;
+  el.animOrder = order || 0;
+  return el;
+}
+
+const PACKS = [
+  {
+    id: 'minimal',
+    name: 'Minimaliste',
+    category: 'Minimaliste',
+    description: 'Blanc cassé, serif et respirations. Pour raconter avec sobriété.',
+    theme: { name: 'Minimal', bg: '#faf8f4', text: '#211d17', accent: '#1c1917', accent2: '#c2410c' },
+    build: (t) => ({ title: 'Minimaliste', slides: [
+      { background: t.bg, transition: 'fade', elements: [
+        anim(shape('rect', 96, 226, 56, 4, t.accent2), 'zoom', 0),
+        anim(text('L’essentiel, simplement.', 96, 248, 740, 84, t.text, 'Georgia', 52, true), 'rise', 1),
+        anim(text('Une présentation sobre, des mots choisis, beaucoup d’air.', 96, 348, 560, 40, t.text, 'Arial', 19, false, .6), 'rise', 2),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Sommaire', 96, 84, 400, 60, t.text, 'Georgia', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 152, 48, 3, t.accent2), 'fade', 1),
+        anim(text('01 — Le constat\n02 — L’approche\n03 — Les prochaines étapes', 96, 200, 560, 180, t.text, 'Arial', 24, false, .85), 'rise', 2),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Deux idées, une page', 96, 84, 600, 60, t.text, 'Georgia', 38, true), 'rise', 0),
+        anim(text('Le contexte\n— Un fait marquant\n— Un second constat\n— Une conséquence', 96, 196, 330, 220, t.text, 'Arial', 21, false, .85), 'slide', 1),
+        anim(shape('rect', 478, 200, 2, 210, t.accent2), 'fade', 2),
+        anim(text('La proposition\n— Une réponse claire\n— Un bénéfice direct\n— Une preuve', 530, 196, 330, 220, t.text, 'Arial', 21, false, .85), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('« La simplicité est la sophistication suprême. »', 130, 190, 700, 170, t.text, 'Georgia', 38, false, 1, true), 'reveal', 0),
+        anim(text('— Léonard de Vinci', 130, 384, 400, 40, t.text, 'Arial', 19, false, .6), 'fade', 1),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(text('Merci.', 96, 190, 500, 130, t.text, 'Georgia', 88, true), 'typewriter', 0),
+        anim(text('Des questions ? Écrivez-nous.', 96, 350, 460, 40, t.text, 'Arial', 20, false, .6), 'rise', 1),
+        anim(shape('rect', 96, 330, 48, 3, t.accent2), 'fade', 1),
+      ] },
+    ] }) },
+  {
+    id: 'startup',
+    name: 'Startup',
+    category: 'Startup',
+    description: 'Dégradés violets, gros chiffres et énergie. Pour convaincre vite.',
+    theme: { name: 'Startup', bg: 'linear-gradient(135deg, #12082b 0%, #2a1065 60%, #4c1d95 100%)', text: '#f5f3ff', accent: '#a78bfa', accent2: '#22d3ee' },
+    build: (t) => ({ title: 'Startup', slides: [
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(shape('ellipse', 660, 70, 240, 240, t.accent), 'float', 0),
+        anim(shape('ellipse', 820, 40, 90, 90, t.accent2), 'float', 1),
+        anim(text('SEED · 2025', 96, 96, 220, 40, t.accent2, 'Trebuchet MS', 17, true), 'fade', 0),
+        anim(text('Une idée. Trois clics.', 96, 236, 740, 90, t.text, 'Trebuchet MS', 58, true), 'rise', 1),
+        anim(text('Nous rendons la data accessible à toute l’équipe, sans analyste.', 96, 344, 580, 50, t.text, 'Arial', 21, false, .8), 'rise', 2),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Le problème → notre solution', 96, 84, 740, 66, t.text, 'Trebuchet MS', 38, true), 'rise', 0),
+        anim(text('Aujourd’hui\n— Des exports partout\n— Des chiffres jamais à jour\n— Des décisions au flair', 96, 200, 360, 220, t.text, 'Arial', 21, false, .88), 'slide', 1),
+        anim(text('Avec nous\n— Une question, une réponse\n— Des données en direct\n— Des décisions chiffrées', 530, 200, 360, 220, t.text, 'Arial', 21, false, .88), 'rise', 2),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('×3', 96, 130, 420, 160, t.accent2, 'Impact', 120), 'zoom', 0),
+        anim(text('de croissance en 6 mois, portée par 40 clients pilotes', 96, 316, 480, 60, t.text, 'Arial', 23, false, .85), 'rise', 1),
+        anim(shape('rect', 96, 420, 250, 14, t.accent), 'rise', 2),
+        anim(shape('rect', 366, 420, 250, 14, t.accent), 'rise', 3),
+        anim(shape('rect', 636, 420, 250, 14, t.accent2), 'rise', 4),
+      ] },
+      { background: t.bg, transition: 'slide-up', elements: [
+        anim(text('La feuille de route', 96, 84, 640, 66, t.text, 'Trebuchet MS', 38, true), 'rise', 0),
+        anim(shape('rect', 110, 296, 720, 4, t.accent), 'fade', 1),
+        anim(shape('ellipse', 110, 284, 28, 28, t.accent2), 'bounce', 1),
+        anim(shape('ellipse', 466, 284, 28, 28, t.accent2), 'bounce', 2),
+        anim(shape('ellipse', 802, 284, 28, 28, t.accent2), 'bounce', 3),
+        anim(text('Bêta privée\nJuillet', 60, 340, 180, 70, t.text, 'Arial', 19, false, .85), 'rise', 2),
+        anim(text('Lancement public\nSeptembre', 420, 340, 200, 70, t.text, 'Arial', 19, false, .85), 'rise', 3),
+        anim(text('Version équipe\nDécembre', 760, 340, 190, 70, t.text, 'Arial', 19, false, .85), 'rise', 4),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(shape('star', 700, 110, 150, 150, t.accent2), 'bounce', 1),
+        anim(text('Rejoignez l’aventure', 96, 220, 620, 80, t.text, 'Trebuchet MS', 50, true), 'rise', 0),
+        anim(text('hello@notrestartup.fr — on répond en moins de 24 h.', 96, 326, 560, 44, t.text, 'Arial', 20, false, .8), 'rise', 1),
+      ] },
+    ] }) },
+  {
+    id: 'sombre',
+    name: 'Sombre élégant',
+    category: 'Sombre',
+    description: 'Nuit profonde et touches dorées. Pour un rendu haut de gamme.',
+    theme: { name: 'Nuit dorée', bg: '#0e0f13', text: '#eef0f4', accent: '#d4af37', accent2: '#8e95a5' },
+    build: (t) => ({ title: 'Sombre élégant', slides: [
+      { background: t.bg, transition: 'fade', elements: [
+        anim(shape('rect', 96, 96, 768, 2, t.accent), 'fade', 0),
+        anim(text('Élégance & précision', 96, 216, 740, 90, t.text, 'Georgia', 54, true), 'reveal', 1),
+        anim(text('Un dossier présenté avec soin, du premier mot au dernier.', 96, 326, 600, 44, t.text, 'Georgia', 21, false, .7, true), 'slide', 2),
+        anim(shape('rect', 836, 418, 28, 28, t.accent), 'zoom', 2),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('01', 96, 130, 260, 170, t.accent, 'Georgia', 120, false, .9), 'zoom', 0),
+        anim(text('Le premier chapitre', 380, 226, 480, 60, t.text, 'Georgia', 36, true), 'rise', 1),
+        anim(text('Un sous-titre discret pour guider la lecture.', 380, 296, 460, 44, t.text, 'Arial', 19, false, .65), 'rise', 2),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Un propos structuré', 96, 84, 640, 60, t.text, 'Georgia', 38, true), 'rise', 0),
+        anim(shape('rect', 96, 168, 4, 240, t.accent), 'fade', 1),
+        anim(text('Chaque idée tient une ligne.\nChaque ligne sert la suivante.\nLe doré souligne, jamais plus.', 130, 190, 620, 220, t.text, 'Arial', 22, false, .88), 'slide', 2),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(shape('ellipse', 100, 96, 56, 56, t.accent), 'zoom', 0),
+        anim(text('« Le luxe, c’est l’absence du superflu. »', 130, 190, 700, 170, t.text, 'Georgia', 40, false, 1, true), 'reveal', 1),
+        anim(text('— Une conviction, pas une citation', 130, 384, 460, 40, t.text, 'Arial', 18, false, .6), 'fade', 2),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(text('Merci de votre attention', 96, 220, 700, 80, t.text, 'Georgia', 44, true), 'typewriter', 0),
+        anim(shape('rect', 96, 330, 120, 2, t.accent), 'fade', 1),
+        anim(text('Restons en contact.', 96, 356, 400, 40, t.text, 'Arial', 19, false, .65), 'rise', 2),
+      ] },
+    ] }) },
+  {
+    id: 'creatif',
+    name: 'Créatif',
+    category: 'Créatif',
+    description: 'Formes joueuses et couleurs franches. Pour un projet qui déborde d’idées.',
+    theme: { name: 'Créatif', bg: '#fff7ed', text: '#1f2937', accent: '#f43f5e', accent2: '#06b6d4' },
+    build: (t) => ({ title: 'Créatif', slides: [
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(shape('star', 690, 90, 160, 160, t.accent), 'bounce', 1),
+        anim(shape('triangle', 590, 260, 110, 110, t.accent2), 'float', 2),
+        anim(text('Des idées qui claquent', 96, 200, 560, 160, t.text, 'Trebuchet MS', 54, true), 'rise', 0),
+        anim(text('Un projet, trois ateliers, zéro slide ennuyeuse.', 96, 380, 480, 44, t.text, 'Arial', 20, false, .75), 'rise', 1),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Ce qu’on va voir', 96, 80, 560, 66, t.text, 'Trebuchet MS', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 180, 26, 26, t.accent), 'bounce', 1),
+        anim(text('Le point de départ', 140, 178, 500, 34, t.text, 'Arial', 23, true), 'rise', 1),
+        anim(shape('rect', 96, 250, 26, 26, t.accent2), 'bounce', 2),
+        anim(text('Ce qu’on a testé', 140, 248, 500, 34, t.text, 'Arial', 23, true), 'rise', 2),
+        anim(shape('rect', 96, 320, 26, 26, t.accent), 'bounce', 3),
+        anim(text('Ce qu’on propose', 140, 318, 500, 34, t.text, 'Arial', 23, true), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('90 %', 96, 130, 460, 160, t.accent, 'Impact', 116), 'zoom', 0),
+        anim(text('des participants refont leur prochaine présentation avec Diapos', 96, 316, 460, 60, t.text, 'Arial', 22, false, .85), 'rise', 1),
+        anim(shape('star', 640, 150, 210, 210, t.accent2), 'float', 2),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(shape('ellipse', 100, 96, 60, 60, t.accent2), 'bounce', 0),
+        anim(text('« On a arrêté de s’ennuyer en réunion. »', 130, 190, 700, 170, t.text, 'Georgia', 38, false, 1, true), 'reveal', 1),
+        anim(text('— Un participant, probablement vous', 130, 384, 460, 40, t.text, 'Arial', 18, false, .6), 'fade', 2),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(shape('triangle', 120, 120, 90, 90, t.accent), 'bounce', 0),
+        anim(text('À très vite !', 96, 210, 600, 110, t.text, 'Trebuchet MS', 62, true), 'bounce', 1),
+        anim(text('Ouvrez l’éditeur et amusez-vous.', 96, 340, 460, 44, t.text, 'Arial', 20, false, .7), 'rise', 2),
+        anim(shape('star', 740, 340, 100, 100, t.accent2), 'float', 3),
+      ] },
+    ] }) },
+];
+
 let doc = null;
 let current = 0;
 let selectedId = null;
@@ -237,6 +417,7 @@ function renderElement(el, options) {
   div.style.height = el.h + 'px';
   div.style.opacity = el.opacity;
   if (el.rotation) div.style.transform = 'rotate(' + el.rotation + 'deg)';
+  if (el.shadow) div.style.filter = 'drop-shadow(0 10px 18px rgba(12, 6, 24, .35))';
 
   if (el.type === 'text') {
     const text = document.createElement('div');
@@ -333,14 +514,48 @@ function starPoints(w, h) {
   return points.join(' ');
 }
 
-function renderSlideInto(container, slide, interactive) {
+let typewriterTimers = [];
+let typewriterDelays = [];
+
+function clearTypewriters() {
+  typewriterTimers.forEach((timer) => window.clearInterval(timer));
+  typewriterDelays.forEach((timer) => window.clearTimeout(timer));
+  typewriterTimers = [];
+  typewriterDelays = [];
+}
+
+function runTypewriter(node, el) {
+  const textNode = node.querySelector('.el-text');
+  if (!textNode) return;
+  const full = String(el.text);
+  const step = clamp(2200 / Math.max(full.length, 1), 14, 60);
+  let shown = 0;
+  const timer = window.setInterval(() => {
+    shown += 1;
+    textNode.textContent = full.slice(0, shown);
+    if (shown >= full.length) window.clearInterval(timer);
+  }, step);
+  typewriterTimers.push(timer);
+}
+
+function renderSlideInto(container, slide, interactive, animate) {
   container.innerHTML = '';
   container.style.background = slide.background;
   for (const el of slide.elements) {
-    container.appendChild(renderElement(el, {
+    const node = renderElement(el, {
       interactive,
       selected: interactive && el.id === selectedId,
-    }));
+    });
+    if (animate && el.anim && el.anim !== 'none') {
+      if (el.anim === 'typewriter') {
+        const delay = window.setTimeout(() => runTypewriter(node, el), (el.animOrder || 0) * 350);
+        typewriterDelays.push(delay);
+      } else {
+        node.classList.add('anim-' + el.anim);
+        node.style.animationDelay = (el.animOrder || 0) * 0.35 + 's';
+      }
+    }
+    container.appendChild(node);
   }
 }
 
@@ -782,6 +997,7 @@ function renderProps() {
         saveDoc();
       }),
     ]));
+    holder.appendChild(propGroup('Fonds dégradés', [gradientGrid()]));
     holder.appendChild(propGroup('Modèles', [chipGrid(TEMPLATES.map((template) => ({
       label: template.name,
       onClick: () => applyTemplate(template),
@@ -804,6 +1020,21 @@ function renderProps() {
     numberRow('Hauteur', el.h, (value) => patchElement(el.id, { h: value })),
     numberRow('Rotation', el.rotation, (value) => patchElement(el.id, { rotation: value }), 0, 359),
     rangeRow('Opacité', el.opacity, 0, 1, 0.05, (value) => patchElement(el.id, { opacity: value }), () => commit()),
+  ]));
+
+  holder.appendChild(propGroup('Effets', [
+    checkRow([['Ombre portée', el.shadow, (value) => patchElement(el.id, { shadow: value }, { commit: true })]]),
+  ]));
+
+  holder.appendChild(propGroup('Animation', [
+    animGrid(el),
+    selectRow('Ordre d’apparition', String(el.animOrder || 0), [
+      ['0', 'Immédiat'],
+      ['1', '+1 temps'],
+      ['2', '+2 temps'],
+      ['3', '+3 temps'],
+    ], (value) => patchElement(el.id, { animOrder: Number(value) }, { commit: true })),
+    actionRow([['▶ Aperçu', () => previewAnimation(findElement(el.id))]]),
   ]));
 
   if (el.type === 'text') {
@@ -973,6 +1204,64 @@ function selectRow(label, value, options, onChange) {
   return propRow(label, input);
 }
 
+function gradientGrid() {
+  const grid = document.createElement('div');
+  grid.className = 'grad-grid';
+  GRADIENTS.forEach(([name, css]) => {
+    const chip = document.createElement('button');
+    chip.className = 'grad-chip';
+    chip.type = 'button';
+    chip.title = name;
+    chip.style.background = css;
+    chip.addEventListener('click', () => {
+      currentSlide().background = css;
+      saveDoc();
+      renderSlide();
+      renderThumbs();
+      commit();
+    });
+    grid.appendChild(chip);
+  });
+  return grid;
+}
+
+function animGrid(el) {
+  const grid = document.createElement('div');
+  grid.className = 'anim-grid';
+  ELEMENT_ANIMS.forEach(([value, label]) => {
+    const chip = document.createElement('button');
+    chip.className = 'anim-chip' + ((el.anim || 'none') === value ? ' active' : '');
+    chip.type = 'button';
+    chip.textContent = label;
+    chip.addEventListener('click', () => {
+      patchElement(el.id, { anim: value }, { commit: true });
+      const updated = findElement(el.id);
+      if (updated) previewAnimation(updated);
+    });
+    grid.appendChild(chip);
+  });
+  return grid;
+}
+
+function previewAnimation(el) {
+  if (!el || !el.anim || el.anim === 'none') {
+    toast('Choisissez d’abord un effet d’animation.');
+    return;
+  }
+  const node = $('#slide').querySelector('[data-id="' + el.id + '"]');
+  if (!node) return;
+  if (el.anim === 'typewriter') {
+    clearTypewriters();
+    runTypewriter(node, el);
+    return;
+  }
+  node.classList.remove('anim-' + el.anim);
+  node.style.animationDelay = (el.animOrder || 0) * 0.35 + 's';
+  void node.offsetWidth;
+  node.classList.add('anim-' + el.anim);
+  node.addEventListener('animationend', () => node.classList.remove('anim-' + el.anim), { once: true });
+}
+
 function chipGrid(definitions) {
   const grid = document.createElement('div');
   grid.className = 'chip-grid';
@@ -1110,6 +1399,7 @@ function present() {
 function renderPresent() {
   const stage = $('#present-stage');
   stage.innerHTML = '';
+  clearTypewriters();
   const count = $('#present-count');
   if (count) count.textContent = (presentIndex + 1) + ' / ' + doc.slides.length;
   const slide = doc.slides[presentIndex];
@@ -1119,7 +1409,7 @@ function renderPresent() {
   scaler.style.height = SLIDE_H * scale + 'px';
   const slideDiv = document.createElement('div');
   slideDiv.className = 'present-slide' + (slide.transition && slide.transition !== 'none' ? ' tr-' + slide.transition : '');
-  renderSlideInto(slideDiv, slide, false);
+  renderSlideInto(slideDiv, slide, false, true);
   slideDiv.style.transform = 'scale(' + scale + ')';
   scaler.appendChild(slideDiv);
   stage.style.width = SLIDE_W * scale + 'px';
@@ -1128,6 +1418,7 @@ function renderPresent() {
 }
 
 function closePresent() {
+  clearTypewriters();
   $('#present-overlay').hidden = true;
   $('#present-stage').innerHTML = '';
   const count = $('#present-count');
@@ -1298,27 +1589,27 @@ function demoDeck() {
     title: 'Lancement — Application mobile',
     slides: [
       { background: theme.bg, transition: 'fade', elements: [
-        shape('rect', 96, 250, 120, 10, theme.accent),
-        text('Bienvenue à bord', 96, 280, 700, 90, theme.text, 'Georgia', 58, true),
-        text('Une démonstration de ce que vous pouvez créer en 2 minutes', 96, 390, 640, 50, theme.text, 'Arial', 22, false, 0.75),
-        shape('ellipse', 640, 120, 220, 220, theme.accent),
-        shape('ellipse', 760, 60, 90, 90, theme.accent2),
+        anim(shape('rect', 96, 250, 120, 10, theme.accent), 'zoom', 0),
+        anim(text('Bienvenue à bord', 96, 280, 700, 90, theme.text, 'Georgia', 58, true), 'rise', 1),
+        anim(text('Une démonstration de ce que vous pouvez créer en 2 minutes', 96, 390, 640, 50, theme.text, 'Arial', 22, false, 0.75), 'rise', 2),
+        anim(shape('ellipse', 640, 120, 220, 220, theme.accent), 'float', 0),
+        anim(shape('ellipse', 760, 60, 90, 90, theme.accent2), 'float', 1),
       ] },
       { background: theme.bg, transition: 'slide-left', elements: [
-        text('Notre feuille de route', 96, 80, 640, 70, theme.text, 'Georgia', 40, true),
-        shape('rect', 96, 158, 72, 6, theme.accent),
-        text('— Prototype validé en juin\n— Bêta privée en juillet\n— Lancement public en septembre', 96, 210, 620, 200, theme.text, 'Arial', 24, false, 0.9),
+        anim(text('Notre feuille de route', 96, 80, 640, 70, theme.text, 'Georgia', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 158, 72, 6, theme.accent), 'fade', 1),
+        anim(text('— Prototype validé en juin\n— Bêta privée en juillet\n— Lancement public en septembre', 96, 210, 620, 200, theme.text, 'Arial', 24, false, 0.9), 'rise', 2),
       ] },
       { background: theme.bg, transition: 'zoom', elements: [
-        shape('rect', 96, 96, 120, 10, theme.accent2),
-        text('98 %', 96, 140, 500, 150, theme.accent, 'Impact', 110),
-        text('des bêta-testeurs recommandent l’application', 96, 310, 460, 60, theme.text, 'Arial', 24, false, 0.85),
-        shape('ellipse', 640, 170, 240, 240, theme.accent),
+        anim(shape('rect', 96, 96, 120, 10, theme.accent2), 'fade', 0),
+        anim(text('98 %', 96, 140, 500, 150, theme.accent, 'Impact', 110), 'zoom', 1),
+        anim(text('des bêta-testeurs recommandent l’application', 96, 310, 460, 60, theme.text, 'Arial', 24, false, 0.85), 'rise', 2),
+        anim(shape('ellipse', 640, 170, 240, 240, theme.accent), 'float', 0),
       ] },
       { background: theme.bg, transition: 'slide-up', elements: [
-        shape('ellipse', 100, 200, 64, 64, theme.accent),
-        text('« Une idée vaut mieux quand elle est bien présentée. »', 130, 210, 700, 160, theme.text, 'Georgia', 38, false, 1, true),
-        text('— À vous de jouer : double-cliquez n’importe où pour écrire', 130, 400, 640, 40, theme.text, 'Arial', 20, false, 0.7),
+        anim(shape('ellipse', 100, 200, 64, 64, theme.accent), 'bounce', 0),
+        anim(text('« Une idée vaut mieux quand elle est bien présentée. »', 130, 210, 700, 160, theme.text, 'Georgia', 38, false, 1, true), 'reveal', 1),
+        anim(text('— À vous de jouer : double-cliquez n’importe où pour écrire', 130, 400, 640, 40, theme.text, 'Arial', 20, false, 0.7), 'rise', 2),
       ] },
     ],
   };
@@ -1332,10 +1623,110 @@ function demoDeck() {
   renderAll();
 }
 
+function loadPack(pack) {
+  const built = pack.build(pack.theme);
+  activeTheme = pack.theme;
+  doc = {
+    title: built.title || pack.name,
+    slides: built.slides.map((slide) => ({
+      background: slide.background,
+      transition: slide.transition || 'none',
+      elements: slide.elements,
+    })),
+  };
+  $('#doc-title').value = doc.title;
+  current = 0;
+  selectedId = null;
+  history = [snapshot()];
+  historyIndex = 0;
+  commit();
+  renderAll();
+  dismissWelcome();
+  toast('Modèle « ' + pack.name + ' » chargé — personnalisez tout !');
+}
+
+let welcomeCategory = 'Tous';
+
+function renderWelcomeCats() {
+  const holder = $('#w-cats');
+  if (!holder) return;
+  holder.innerHTML = '';
+  ['Tous', ...new Set(PACKS.map((pack) => pack.category))].forEach((category) => {
+    const chip = document.createElement('button');
+    chip.className = 'wcat' + (category === welcomeCategory ? ' active' : '');
+    chip.type = 'button';
+    chip.textContent = category;
+    chip.addEventListener('click', () => {
+      welcomeCategory = category;
+      renderWelcomeCats();
+      renderWelcomeGallery();
+    });
+    holder.appendChild(chip);
+  });
+}
+
+function packCard(pack) {
+  const card = document.createElement('button');
+  card.className = 'pack-card';
+  card.type = 'button';
+  const preview = document.createElement('div');
+  preview.className = 'pack-preview';
+  const inner = document.createElement('div');
+  inner.className = 'thumb-inner';
+  renderSlideInto(inner, pack.build(pack.theme).slides[0], false);
+  preview.appendChild(inner);
+  const meta = document.createElement('div');
+  meta.className = 'pack-meta';
+  const name = document.createElement('b');
+  name.textContent = pack.name;
+  const badge = document.createElement('span');
+  badge.className = 'pack-badge';
+  badge.textContent = pack.category;
+  meta.appendChild(name);
+  meta.appendChild(badge);
+  const desc = document.createElement('span');
+  desc.className = 'pack-desc';
+  desc.textContent = pack.description;
+  card.appendChild(preview);
+  card.appendChild(meta);
+  card.appendChild(desc);
+  card.addEventListener('click', () => loadPack(pack));
+  return card;
+}
+
+function renderWelcomeGallery() {
+  const gallery = $('#w-gallery');
+  if (!gallery) return;
+  const query = ($('#w-search').value || '').trim().toLowerCase();
+  gallery.innerHTML = '';
+  PACKS.forEach((pack) => {
+    if (welcomeCategory !== 'Tous' && pack.category !== welcomeCategory) return;
+    if (query && !(pack.name + ' ' + pack.description + ' ' + pack.category).toLowerCase().includes(query)) return;
+    gallery.appendChild(packCard(pack));
+  });
+  if (!gallery.children.length) {
+    const empty = document.createElement('p');
+    empty.className = 'w-empty';
+    empty.textContent = 'Aucun modèle ne correspond à cette recherche.';
+    gallery.appendChild(empty);
+  }
+  gallery.querySelectorAll('.pack-preview').forEach((previewEl) => {
+    const inner = previewEl.querySelector('.thumb-inner');
+    const scale = (previewEl.clientWidth || 380) / SLIDE_W;
+    inner.style.transform = 'scale(' + scale + ')';
+    inner.style.left = Math.max(0, (previewEl.clientWidth - SLIDE_W * scale) / 2) + 'px';
+    inner.style.top = Math.max(0, (previewEl.clientHeight - SLIDE_H * scale) / 2) + 'px';
+  });
+}
+
 function showWelcome(force) {
   let seen = false;
   try { seen = localStorage.getItem('diapos-welcomed') === '1'; } catch {}
-  if (force || !seen) $('#welcome-overlay').hidden = false;
+  if (force || !seen) {
+    $('#welcome-overlay').hidden = false;
+    renderWelcomeCats();
+    renderWelcomeGallery();
+  }
 }
 
 function dismissWelcome() {
@@ -1734,6 +2125,8 @@ function bindEvents() {
   $('#ai-gen-slide').addEventListener('click', () => aiGenerate('slide'));
   $('#ai-gen-deck').addEventListener('click', () => aiGenerate('deck'));
   $('#ai-improve').addEventListener('click', () => aiGenerate('improve'));
+  $('#w-create').addEventListener('click', dismissWelcome);
+  $('#w-search').addEventListener('input', renderWelcomeGallery);
   $('#w-blank').addEventListener('click', dismissWelcome);
   $('#w-demo').addEventListener('click', () => { dismissWelcome(); demoDeck(); toast('Exemple chargé — explorez et modifiez tout !'); });
   $('#w-ai').addEventListener('click', () => { dismissWelcome(); openAi(); });

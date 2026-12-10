@@ -13,6 +13,24 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 
 ## Fonctionnalités
 
+### 🎬 Animations des éléments (v6)
+
+- **9 effets en un clic** : Fondu, Apparition (montée), Glissement, Zoom, Rebond, Machine à écrire, Dévoilement, Flottement
+- **Ordre d'apparition** : décalez chaque effet (« +1 temps », « +2 temps »…) pour une entrée harmonieuse
+- **▶ Aperçu** immédiat sur la diapositive, sans lancer la présentation
+- Les animations jouent **uniquement en mode présentation**, jamais dans l'éditeur
+- **Ombre portée** en un clic sur textes, formes et images
+
+### 🖌️ Fonds dégradés (v6)
+
+- 8 dégradés prêts à l'emploi (Aurore, Océan, Forêt, Coucher, Graphite, Pêche, Menthe, Soleil) dans le panneau Diapositive
+
+### 📚 Packs de modèles (v6)
+
+- 4 identités complètes de 5 diapositives cohérentes : **Minimaliste**, **Startup**, **Sombre élégant**, **Créatif**
+- Chaque pack a ses couleurs, ses typographies, ses compositions **et ses animations déjà réglées**
+- **Galerie d'accueil** avec vignettes, recherche et catégories — cliquez, la présentation est prête
+
 ### ✨ Assistant IA (Mistral)
 
 - **Générer une diapositive** : décrivez votre sujet, l'IA construit titre + points clés
@@ -23,7 +41,7 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 
 ### 🏠 Accueil guidé
 
-- Écran de bienvenue au premier lancement : créer avec l'IA, voir un exemple complet, ou partir de zéro
+- Écran de bienvenue au premier lancement : **galerie de packs** avec recherche et catégories, créer avec l'IA, voir un exemple complet, ou partir de zéro
 - Présentation d'exemple prête à modifier en 1 clic
 
 - **Éditeur** : titres, textes, formes (rectangle, ellipse, triangle, étoile…), images

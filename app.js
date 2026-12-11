@@ -4330,6 +4330,66 @@ function svgIcon(name) {
   return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
 }
 
+const MENU_ICONS = {
+  'Nouvelle présentation': 'plus',
+  'Mes présentations…': 'folder',
+  'Enregistrer': 'check',
+  'Enregistrer sous…': 'download',
+  'Renommer…': 'pencil',
+  'Dupliquer': 'copy',
+  'Restaurer une version…': 'undo',
+  'Importer un .json…': 'folder',
+  'Exporter un .json…': 'download',
+  'Sauvegarde complète (tous les projets)…': 'download',
+  'Annuler': 'undo',
+  'Rétablir': 'redo',
+  'Couper': 'scissors',
+  'Copier': 'copy',
+  'Coller': 'clipboard',
+  'Supprimer': 'trash',
+  'Tout sélectionner': 'grid',
+  'Grouper': 'layers',
+  'Dégrouper': 'layers',
+  'Verrouiller': 'lock',
+  'Déverrouiller tout': 'unlock',
+  'Aligner': 'grid',
+  'Distribuer': 'grid',
+  'Copier le style': 'copy',
+  'Coller le style': 'clipboard',
+  'Zone de texte': 'type',
+  'Titre': 'type',
+  'Sous-titre': 'type',
+  'Rectangle': 'shapes',
+  'Ellipse': 'shapes',
+  'Triangle': 'shapes',
+  'Étoile': 'shapes',
+  'Ligne': 'shapes',
+  'Flèche': 'shapes',
+  'Losange': 'shapes',
+  'Tableau 3 × 3': 'grid',
+  'Diagramme en barres': 'monitor',
+  'Image depuis l’ordinateur…': 'image',
+  'Numéro de page': 'grid',
+  'Arrière-plan dégradé…': 'palette',
+  'Nouvelle diapositive': 'plus',
+  'Dupliquer la diapositive': 'copy',
+  'Supprimer la diapositive': 'trash',
+  'Lancer depuis le début': 'play',
+  'Lancer de la diapositive courante': 'play',
+  'Transition…': 'sparkles',
+  'Zoom avant': 'zoom-in',
+  'Zoom arrière': 'zoom-out',
+  'Zoom 100 %': 'maximize',
+  'Ajuster à l’écran': 'maximize',
+  'Plein écran': 'monitor',
+  'Vérifier la mise en page': 'check',
+  'Panneau des diapositives': 'eye',
+  'Panneau des propriétés': 'eye',
+  'Clé API Mistral…': 'sparkles',
+  'Raccourcis clavier': 'help',
+  'Effacer toutes les données locales': 'trash',
+};
+
 function clampDropdown(menu) {
   const apply = () => {
     menu.style.width = 'max-content';
@@ -4378,6 +4438,13 @@ function buildDropdown(items, nested) {
     label.className = 'menu-label';
     label.textContent = item.label;
     row.appendChild(label);
+    const icoName = MENU_ICONS[item.label];
+    if (icoName && !nested) {
+      const ic = document.createElement('span');
+      ic.className = 'm-ico';
+      ic.innerHTML = svgIcon(icoName);
+      row.insertBefore(ic, label);
+    }
     if (item.check) {
       const c = document.createElement('span');
       c.className = 'menu-check';

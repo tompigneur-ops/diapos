@@ -17,15 +17,45 @@ const TRANSITIONS = [
 ];
 
 const THEMES = [
-  { name: 'Aurore', bg: '#1d1130', text: '#f4eefe', accent: '#8b5cf6', accent2: '#f59e0b' },
-  { name: 'Océan', bg: '#0c2431', text: '#e6f4fa', accent: '#22b8cf', accent2: '#f6c344' },
-  { name: 'Forêt', bg: '#12291b', text: '#eaf6ee', accent: '#34c98e', accent2: '#e8b04b' },
-  { name: 'Coucher', bg: '#2d0f1e', text: '#fdeef4', accent: '#f43f5e', accent2: '#fb923c' },
-  { name: 'Graphite', bg: '#17181c', text: '#eef0f4', accent: '#8e95a5', accent2: '#d0d6e2' },
-  { name: 'Lumineux', bg: '#f7f4ec', text: '#26221c', accent: '#7c5cd6', accent2: '#e05c7a' },
+  { name: 'Aurore', bg: '#1d1130', text: '#f4eefe', accent: '#8b5cf6', accent2: '#f59e0b', fontTitle: 'Georgia', fontBody: 'Verdana' },
+  { name: 'Océan', bg: '#0c2431', text: '#e6f4fa', accent: '#22b8cf', accent2: '#f6c344', fontTitle: 'Trebuchet MS', fontBody: 'Arial' },
+  { name: 'Forêt', bg: '#12291b', text: '#eaf6ee', accent: '#34c98e', accent2: '#e8b04b', fontTitle: 'Georgia', fontBody: 'Arial' },
+  { name: 'Coucher', bg: '#2d0f1e', text: '#fdeef4', accent: '#f43f5e', accent2: '#fb923c', fontTitle: 'Verdana', fontBody: 'Arial' },
+  { name: 'Graphite', bg: '#17181c', text: '#eef0f4', accent: '#8e95a5', accent2: '#d0d6e2', fontTitle: 'Arial', fontBody: 'Verdana' },
+  { name: 'Lumineux', bg: '#f7f4ec', text: '#26221c', accent: '#7c5cd6', accent2: '#e05c7a', fontTitle: 'Georgia', fontBody: 'Verdana' },
 ];
 
 let activeTheme = THEMES[0];
+
+const CUSTOM_THEMES_KEY = 'diapos-custom-themes';
+
+function loadCustomThemes() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_THEMES_KEY);
+    if (!raw) return [];
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list.filter((t) => t && typeof t === 'object' && t.name && t.bg && t.text && t.accent && t.accent2);
+  } catch (err) { return []; }
+}
+
+function persistCustomThemes() {
+  try { localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(customThemes)); } catch (err) {}
+}
+
+let customThemes = loadCustomThemes();
+
+function allThemes() {
+  return THEMES.concat(customThemes);
+}
+
+function deleteCustomTheme(name) {
+  if (!window.confirm('Supprimer le thème personnalisé « ' + name + ' » ?\n\nLes présentations déjà créées ne sont pas modifiées.')) return;
+  customThemes = customThemes.filter((t) => t.name !== name);
+  persistCustomThemes();
+  refreshThemeUI();
+  toast('Thème « ' + name + ' » supprimé.');
+}
 
 const TEMPLATES = [
   { name: 'Titre', build: (t) => ({ background: t.bg, elements: [
@@ -66,6 +96,56 @@ const TEMPLATES = [
     text('Décisions\n— Décision prise\n— Décision prise', 530, 226, 330, 160, t.text, 'Arial', 21, false, .9),
     shape('rect', 96, 412, 768, 2, t.accent2),
     text('Actions   Qui ? Pour quand ?\n— Action 1\n— Action 2', 96, 434, 700, 80, t.text, 'Arial', 19, false, .8),
+  ] }) },
+  { name: 'Liste', build: (t) => ({ background: t.bg, elements: [
+    text('Les points essentiels', 96, 80, 640, 60, t.text, 'Georgia', 40, true),
+    shape('rect', 96, 150, 72, 6, t.accent),
+    text('— Premier point\n— Deuxième point\n— Troisième point\n— Quatrième point', 130, 200, 620, 240, t.text, 'Arial', 26, false, .9),
+    shape('rect', 96, 210, 14, 14, t.accent2),
+  ] }) },
+  { name: 'Comparaison', build: (t) => ({ background: t.bg, elements: [
+    text('Face à face', 96, 64, 500, 56, t.text, 'Georgia', 38, true),
+    shape('rect', 96, 140, 360, 44, t.accent),
+    text('Option A', 116, 148, 200, 30, t.bg, 'Arial', 22, true),
+    text('— Avantage\n— Avantage\n— Limite', 110, 208, 320, 150, t.text, 'Arial', 21, false, .9),
+    shape('rect', 504, 140, 360, 44, t.accent2),
+    text('Option B', 524, 148, 200, 30, t.bg, 'Arial', 22, true),
+    text('— Avantage\n— Avantage\n— Limite', 518, 208, 320, 150, t.text, 'Arial', 21, false, .9),
+    text('Le critère décisif en une phrase.', 96, 420, 700, 40, t.text, 'Arial', 20, false, .7, true),
+  ] }) },
+  { name: 'Frise chronologique', build: (t) => ({ background: t.bg, elements: [
+    text('Frise chronologique', 96, 64, 600, 56, t.text, 'Georgia', 38, true),
+    shape('rect', 96, 300, 768, 6, t.accent2),
+    shape('ellipse', 120, 288, 30, 30, t.accent),
+    shape('ellipse', 320, 288, 30, 30, t.accent),
+    shape('ellipse', 520, 288, 30, 30, t.accent),
+    shape('ellipse', 720, 288, 30, 30, t.accent),
+    text('Étape 1', 96, 220, 160, 36, t.accent, 'Arial', 24, true),
+    text('Étape 2', 296, 220, 160, 36, t.accent, 'Arial', 24, true),
+    text('Étape 3', 496, 220, 160, 36, t.accent, 'Arial', 24, true),
+    text('Étape 4', 696, 220, 160, 36, t.accent, 'Arial', 24, true),
+    text('Description courte', 96, 340, 170, 60, t.text, 'Arial', 18, false, .8),
+    text('Description courte', 296, 340, 170, 60, t.text, 'Arial', 18, false, .8),
+    text('Description courte', 496, 340, 170, 60, t.text, 'Arial', 18, false, .8),
+    text('Description courte', 696, 340, 170, 60, t.text, 'Arial', 18, false, .8),
+  ] }) },
+  { name: 'Image légendée', build: (t) => ({ background: t.bg, elements: [
+    text('Titre de la diapositive', 96, 64, 600, 56, t.text, 'Georgia', 38, true),
+    shape('rect', 96, 150, 560, 300, t.accent),
+    text('Emplacement de l\'image — importez-la depuis le panneau Images.', 196, 270, 360, 60, t.bg, 'Arial', 22, false, .9),
+    text('Légende : décrivez l\'image en une phrase.', 696, 150, 170, 300, t.text, 'Arial', 19, false, .85),
+  ] }) },
+  { name: 'Sommaire', build: (t) => ({ background: t.bg, elements: [
+    text('Sommaire', 96, 80, 400, 70, t.text, 'Georgia', 48, true),
+    shape('rect', 96, 165, 72, 6, t.accent),
+    text('01   Première partie\n02   Deuxième partie\n03   Troisième partie\n04   Conclusion', 96, 215, 600, 220, t.text, 'Arial', 26, false, .9),
+    shape('ellipse', 680, 300, 190, 190, t.accent2),
+  ] }) },
+  { name: 'Conclusion', build: (t) => ({ background: t.bg, elements: [
+    shape('rect', 96, 140, 96, 10, t.accent2),
+    text('En résumé', 96, 180, 700, 90, t.text, 'Georgia', 52, true),
+    text('Retenez une idée principale et deux ou trois points d\'action.', 96, 290, 620, 60, t.text, 'Arial', 26, false, .9),
+    text('Merci de votre attention — place aux questions.', 96, 420, 620, 40, t.accent, 'Arial', 21, true),
   ] }) },
   { name: 'Vierge', build: (t) => ({ background: t.bg, elements: [] }) },
 ];
@@ -133,9 +213,9 @@ const PACKS = [
   {
     id: 'minimal',
     name: 'Minimaliste',
-    category: 'Minimaliste',
+    category: 'Créativité',
     description: 'Blanc cassé, serif et respirations. Pour raconter avec sobriété.',
-    theme: { name: 'Minimal', bg: '#faf8f4', text: '#211d17', accent: '#1c1917', accent2: '#c2410c' },
+    theme: { name: 'Minimal', bg: '#faf8f4', text: '#211d17', accent: '#1c1917', accent2: '#c2410c' , fontTitle: 'Georgia', fontBody: 'Arial' },
     build: (t) => ({ title: 'Minimaliste', slides: [
       { background: t.bg, transition: 'fade', elements: [
         anim(shape('rect', 96, 226, 56, 4, t.accent2), 'zoom', 0),
@@ -166,9 +246,9 @@ const PACKS = [
   {
     id: 'startup',
     name: 'Startup',
-    category: 'Startup',
+    category: 'Entreprise',
     description: 'Dégradés violets, gros chiffres et énergie. Pour convaincre vite.',
-    theme: { name: 'Startup', bg: 'linear-gradient(135deg, #12082b 0%, #2a1065 60%, #4c1d95 100%)', text: '#f5f3ff', accent: '#a78bfa', accent2: '#22d3ee' },
+    theme: { name: 'Startup', bg: 'linear-gradient(135deg, #12082b 0%, #2a1065 60%, #4c1d95 100%)', text: '#f5f3ff', accent: '#a78bfa', accent2: '#22d3ee' , fontTitle: 'Trebuchet MS', fontBody: 'Arial' },
     build: (t) => ({ title: 'Startup', slides: [
       { background: t.bg, transition: 'zoom', elements: [
         anim(shape('ellipse', 660, 70, 240, 240, t.accent), 'float', 0),
@@ -208,9 +288,9 @@ const PACKS = [
   {
     id: 'sombre',
     name: 'Sombre élégant',
-    category: 'Sombre',
+    category: 'Portfolio',
     description: 'Nuit profonde et touches dorées. Pour un rendu haut de gamme.',
-    theme: { name: 'Nuit dorée', bg: '#0e0f13', text: '#eef0f4', accent: '#d4af37', accent2: '#8e95a5' },
+    theme: { name: 'Nuit dorée', bg: '#0e0f13', text: '#eef0f4', accent: '#d4af37', accent2: '#8e95a5' , fontTitle: 'Georgia', fontBody: 'Verdana' },
     build: (t) => ({ title: 'Sombre élégant', slides: [
       { background: t.bg, transition: 'fade', elements: [
         anim(shape('rect', 96, 96, 768, 2, t.accent), 'fade', 0),
@@ -242,9 +322,9 @@ const PACKS = [
   {
     id: 'creatif',
     name: 'Créatif',
-    category: 'Créatif',
+    category: 'Créativité',
     description: 'Formes joueuses et couleurs franches. Pour un projet qui déborde d’idées.',
-    theme: { name: 'Créatif', bg: '#fff7ed', text: '#1f2937', accent: '#f43f5e', accent2: '#06b6d4' },
+    theme: { name: 'Créatif', bg: '#fff7ed', text: '#1f2937', accent: '#f43f5e', accent2: '#06b6d4' , fontTitle: 'Verdana', fontBody: 'Arial' },
     build: (t) => ({ title: 'Créatif', slides: [
       { background: t.bg, transition: 'zoom', elements: [
         anim(shape('star', 690, 90, 160, 160, t.accent), 'bounce', 1),
@@ -276,6 +356,385 @@ const PACKS = [
         anim(text('À très vite !', 96, 210, 600, 110, t.text, 'Trebuchet MS', 62, true), 'bounce', 1),
         anim(text('Ouvrez l’éditeur et amusez-vous.', 96, 340, 460, 44, t.text, 'Arial', 20, false, .7), 'rise', 2),
         anim(shape('star', 740, 340, 100, 100, t.accent2), 'float', 3),
+      ] },
+    ] }) },
+  {
+    id: 'cours',
+    name: 'Cours & Leçons',
+    category: 'Éducation',
+    description: 'Bleu nuit, définitions encadrées et récapitulatifs. Pour enseigner clairement.',
+    theme: { name: 'Salle de classe', bg: '#103049', text: '#eef6fc', accent: '#4cc3ff', accent2: '#ffd166' , fontTitle: 'Trebuchet MS', fontBody: 'Arial' },
+    build: (t) => ({ title: 'Cours & Leçons', slides: [
+      { background: t.bg, transition: 'fade', elements: [
+        anim(shape('rect', 96, 130, 64, 4, t.accent2), 'zoom', 0),
+        anim(text('Matière : Histoire des sciences', 96, 160, 700, 40, t.accent2, 'Arial', 18, true), 'fade', 1),
+        anim(text('Chapitre 3\nLa découverte de la peniciline', 96, 216, 740, 140, t.text, 'Georgia', 46, true), 'rise', 2),
+        anim(text('Cours de Mme Laurent — Classe de 4e B', 96, 380, 560, 40, t.text, 'Arial', 19, false, .65), 'rise', 3),
+        anim(shape('ellipse', 760, 360, 120, 120, t.accent), 'float', 1),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Objectifs du chapitre', 96, 84, 640, 60, t.text, 'Georgia', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 156, 48, 3, t.accent2), 'fade', 1),
+        anim(text('1.  Comprendre le contexte de la découverte\n2.  Identifier les acteurs principaux\n3.  Expliquer le mécanisme en 3 phrases\n4.  Situer les dates clés', 96, 200, 720, 200, t.text, 'Arial', 23, false, .9), 'rise', 2),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Définition à retenir', 96, 84, 600, 50, t.text, 'Georgia', 34, true), 'rise', 0),
+        anim(shape('rect', 96, 156, 768, 150, t.accent), 'zoom', 1),
+        anim(text('La peniciline est un antibiotique naturel produit par un champignon, capable de détruire de nombreuses bactéries sans nuire aux cellules humaines.', 130, 180, 700, 110, t.bg, 'Arial', 22, true), 'reveal', 2),
+        anim(text('Synonyme utile : « antibiose » — opposition entre deux êtres vivants.', 96, 348, 720, 44, t.text, 'Arial', 19, false, .7), 'fade', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Un exemple concret', 96, 84, 600, 60, t.text, 'Georgia', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 176, 330, 240, t.accent2), 'zoom', 1),
+        anim(text('Collage d\u2019illustration', 110, 270, 300, 40, t.bg, 'Arial', 20, true, .85), 'fade', 2),
+        anim(text('1928 — Fleming observe\nque ses boîtes de culture\nsont vidées de leurs bactéries\nautour d\u2019une moisissure.', 470, 196, 380, 180, t.text, 'Arial', 21, false, .88), 'rise', 2),
+        anim(text('→ La moisissure sécrete une substance qui tue : c\u2019est le point de départ de tout.', 470, 390, 400, 60, t.accent2, 'Arial', 19, true), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(text('À retenir', 96, 84, 400, 60, t.text, 'Georgia', 40, true), 'rise', 0),
+        anim(text('— 1928 : la découverte\n— 1942 : premiers traitements\n— Aujourd\u2019hui : des vies sauvées chaque jour', 96, 180, 680, 160, t.text, 'Arial', 24, false, .9), 'rise', 1),
+        anim(shape('rect', 96, 370, 768, 2, t.accent2), 'fade', 2),
+        anim(text('Question pour la prochaine séance : pourquoi la résistance aux antibiotiques est-elle un problème ?', 96, 396, 768, 60, t.text, 'Arial', 19, false, .75), 'fade', 3),
+      ] },
+    ] }) },
+  {
+    id: 'corporate',
+    name: 'Corporate',
+    category: 'Entreprise',
+    description: 'Fond clair, bleu sobre et données nettes. Pour un rapport qui inspire confiance.',
+    theme: { name: 'Corporate bleu', bg: '#f4f6f9', text: '#1a2332', accent: '#1e5eff', accent2: '#0a8f6c' , fontTitle: 'Arial', fontBody: 'Verdana' },
+    build: (t) => ({ title: 'Corporate', slides: [
+      { background: t.bg, transition: 'fade', elements: [
+        anim(shape('rect', 96, 96, 768, 3, t.accent), 'fade', 0),
+        anim(text('RAPPORT ANNUEL — 2025', 96, 140, 500, 36, t.accent, 'Arial', 17, true), 'fade', 1),
+        anim(text('Une année de croissance maîtrisée', 96, 196, 760, 90, t.text, 'Arial', 48, true), 'rise', 2),
+        anim(text('Direction générale — Comité de janvier', 96, 310, 520, 40, t.text, 'Arial', 20, false, .65), 'rise', 3),
+        anim(shape('rect', 96, 420, 768, 3, t.accent), 'fade', 2),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Résultats consolidés', 96, 84, 560, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(text('Chiffre d\u2019affaires (M€)', 96, 156, 400, 34, t.text, 'Arial', 18, false, .6), 'fade', 1),
+        anim(text('+18 %', 96, 196, 300, 120, t.accent, 'Arial', 84, true), 'zoom', 1),
+        anim(text('— 2023 : 4,2 M€\n— 2024 : 5,1 M€\n— 2025 : 6,0 M€', 560, 200, 300, 140, t.text, 'Arial', 22, false, .9), 'slide', 2),
+        anim(shape('rect', 96, 360, 768, 2, '#d4dbe6'), 'fade', 2),
+        anim(text('Marge opérationnelle portée à 12,4 % (9,8 % en 2024), malgré l\u2019inflation des coûts de production.', 96, 384, 768, 60, t.text, 'Arial', 20, false, .8), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Deux axes stratégiques', 96, 84, 600, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 170, 360, 260, t.accent), 'zoom', 1),
+        anim(text('AXE 1\nIndustrialiser\nnos opérations', 120, 210, 310, 180, '#ffffff', 'Arial', 26, true), 'rise', 2),
+        anim(shape('rect', 504, 170, 360, 260, t.accent2), 'zoom', 2),
+        anim(text('AXE 2\nÉlargir\nau marché européen', 528, 210, 310, 180, '#ffffff', 'Arial', 26, true), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Feuille de route 2026', 96, 84, 600, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(shape('rect', 120, 288, 720, 4, '#d4dbe6'), 'fade', 1),
+        anim(shape('ellipse', 120, 276, 28, 28, t.accent), 'zoom', 1),
+        anim(text('T1\nCertification ISO', 96, 200, 200, 60, t.text, 'Arial', 20, true), 'rise', 1),
+        anim(shape('ellipse', 380, 276, 28, 28, t.accent), 'zoom', 2),
+        anim(text('T2\nNouvelle usine', 356, 200, 200, 60, t.text, 'Arial', 20, true), 'rise', 2),
+        anim(shape('ellipse', 640, 276, 28, 28, t.accent2), 'zoom', 3),
+        anim(text('T4\nLancement UE', 616, 200, 200, 60, t.text, 'Arial', 20, true), 'rise', 3),
+        anim(text('Chaque jalon dispose d\u2019un budget dédié et d\u2019un responsable nommé.', 96, 370, 720, 60, t.text, 'Arial', 20, false, .75), 'fade', 4),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(text('Merci', 96, 200, 400, 100, t.text, 'Arial', 72, true), 'typewriter', 0),
+        anim(shape('rect', 96, 320, 96, 6, t.accent), 'fade', 1),
+        anim(text('Questions & échanges — direction@exemple.fr', 96, 356, 620, 44, t.text, 'Arial', 21, false, .7), 'rise', 2),
+      ] },
+    ] }) },
+  {
+    id: 'tech',
+    name: 'Futuriste',
+    category: 'Technologie',
+    description: 'Dégradé nuit, néons et métriques vivantes. Pour un produit qui sort de l\u2019ordinaire.',
+    theme: { name: 'Néon', bg: 'linear-gradient(135deg, #050a1f 0%, #0b1b3f 60%, #123a7a 100%)', text: '#e6f0ff', accent: '#00e5a0', accent2: '#7c5cff' , fontTitle: 'Impact', fontBody: 'Arial' },
+    build: (t) => ({ title: 'Futuriste', slides: [
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(shape('ellipse', 700, 90, 200, 200, t.accent2), 'float', 0),
+        anim(shape('rect', 96, 120, 56, 4, t.accent), 'zoom', 0),
+        anim(text('KEYNOTE — BUILD 2025', 96, 148, 420, 36, t.accent, 'Trebuchet MS', 16, true), 'fade', 1),
+        anim(text('L\u2019infra qui\nse pilote toute seule', 96, 200, 760, 150, t.text, 'Trebuchet MS', 52, true), 'rise', 2),
+        anim(text('Plateforme d\u2019automatisation pour équipes produit', 96, 380, 560, 44, t.text, 'Arial', 20, false, .7), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Architecture en trois couches', 96, 84, 740, 60, t.text, 'Trebuchet MS', 38, true), 'rise', 0),
+        anim(shape('rect', 96, 170, 768, 84, t.accent2), 'fade', 1),
+        anim(text('COUCHE 1  ·  Ingestion temps réel — 40 000 événements / seconde', 130, 196, 700, 36, '#0b1b3f', 'Trebuchet MS', 20, true), 'rise', 2),
+        anim(shape('rect', 96, 266, 768, 84, t.accent), 'fade', 2),
+        anim(text('COUCHE 2  ·  Moteur de règles auto-adaptatif', 130, 292, 700, 36, '#050a1f', 'Trebuchet MS', 20, true), 'rise', 3),
+        anim(shape('rect', 96, 362, 768, 84, t.accent2), 'fade', 3),
+        anim(text('COUCHE 3  ·  Tableaux de bord multi-équipes', 130, 388, 700, 36, '#0b1b3f', 'Trebuchet MS', 20, true), 'rise', 4),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Ce que ça change', 96, 84, 560, 56, t.text, 'Trebuchet MS', 38, true), 'rise', 0),
+        anim(text('×8', 96, 160, 220, 120, t.accent, 'Trebuchet MS', 88, true), 'zoom', 1),
+        anim(text('déploiements plus rapides', 96, 292, 240, 60, t.text, 'Arial', 18, false, .75), 'rise', 1),
+        anim(text('−63 %', 360, 160, 280, 120, t.accent2, 'Trebuchet MS', 88, true), 'zoom', 2),
+        anim(text('d\u2019incidents en production', 360, 292, 280, 60, t.text, 'Arial', 18, false, .75), 'rise', 2),
+        anim(text('99,98 %', 664, 160, 220, 120, t.accent, 'Trebuchet MS', 72, true), 'zoom', 3),
+        anim(text('de disponibilité mesurée', 664, 292, 220, 60, t.text, 'Arial', 18, false, .75), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Roadmap publique', 96, 84, 560, 56, t.text, 'Trebuchet MS', 38, true), 'rise', 0),
+        anim(text('S1 2025\n— Connecteurs natifs\n— Mode hors-ligne', 96, 180, 380, 170, t.text, 'Arial', 22, false, .9), 'slide', 1),
+        anim(shape('rect', 478, 184, 2, 160, t.accent), 'fade', 2),
+        anim(text('S2 2025\n— Agents autonomes\n— Marketplace', 530, 180, 340, 170, t.text, 'Arial', 22, false, .9), 'rise', 2),
+        anim(text('Un chantier public : les liens de suivi sont ouverts à tous.', 96, 388, 720, 44, t.text, 'Arial', 18, false, .65), 'fade', 3),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(shape('ellipse', 620, 130, 260, 260, t.accent), 'float', 0),
+        anim(text('Essayez dès demain', 96, 200, 560, 80, t.text, 'Trebuchet MS', 54, true), 'rise', 1),
+        anim(text('app.exemple.fr — sandbox gratuite, sans carte bancaire.', 96, 310, 520, 44, t.accent, 'Arial', 20, false, .85), 'rise', 2),
+      ] },
+    ] }) },
+  {
+    id: 'histoire',
+    name: 'Frise du temps',
+    category: 'Histoire',
+    description: 'Parchemin, serif et gravure. Pour un exposé d\u2019histoire qui sent le vécu.',
+    theme: { name: 'Parchemin', bg: '#efe6d4', text: '#3b2a17', accent: '#8c5a2b', accent2: '#7a1f2b' , fontTitle: 'Georgia', fontBody: 'Times New Roman' },
+    build: (t) => ({ title: 'Frise du temps', slides: [
+      { background: t.bg, transition: 'fade', elements: [
+        anim(shape('rect', 96, 110, 768, 2, t.accent), 'fade', 0),
+        anim(shape('rect', 96, 400, 768, 2, t.accent), 'fade', 0),
+        anim(text('CHAPITRE PREMIER', 96, 150, 400, 36, t.accent2, 'Georgia', 18, true), 'fade', 1),
+        anim(text('1476 — L\u2019invention\nqui change tout', 96, 200, 760, 130, t.text, 'Georgia', 52, true), 'rise', 2),
+        anim(text('Exposé d\u2019histoire moderne · Classe de 3e', 96, 350, 560, 40, t.text, 'Georgia', 20, false, .75, true), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Trois dates, une révolution', 96, 84, 700, 60, t.text, 'Georgia', 40, true), 'rise', 0),
+        anim(shape('rect', 120, 280, 720, 3, t.accent), 'fade', 1),
+        anim(shape('ellipse', 144, 268, 26, 26, t.accent2), 'zoom', 1),
+        anim(text('1450\nL\u2019atelier de Mayence\nimprime ses premiers livres', 96, 150, 230, 110, t.text, 'Arial', 18, true), 'rise', 1),
+        anim(shape('ellipse', 420, 268, 26, 26, t.accent2), 'zoom', 2),
+        anim(text('1463\nLes premières\nimprimeries urbaines', 372, 150, 230, 110, t.text, 'Arial', 18, true), 'rise', 2),
+        anim(shape('ellipse', 700, 268, 26, 26, t.accent2), 'zoom', 3),
+        anim(text('1500\nPlus de 20 millions\nd\u2019ouvrages circulent', 640, 150, 230, 110, t.text, 'Arial', 18, true), 'rise', 3),
+        anim(text('En un demi-siècle, le livre passe d\u2019objet rare à bien courant : les idées circulent plus vite que jamais.', 96, 340, 768, 70, t.text, 'Georgia', 21, false, .9, true), 'fade', 4),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Un personnage : Gutenberg', 96, 84, 700, 60, t.text, 'Georgia', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 170, 220, 280, t.accent), 'zoom', 1),
+        anim(text('Portrait', 140, 290, 130, 40, t.bg, 'Georgia', 22, true, .9), 'fade', 2),
+        anim(text('Orfèvre de Mayence, Johannes Gutenberg met au point vers 1450 la presse à caractères mobiles métalliques : chaque lettre devient réutilisable à l\u2019infini.', 360, 180, 500, 170, t.text, 'Arial', 21, false, .9), 'rise', 2),
+        anim(text('« Ce n\u2019est pas l\u2019encre qui a changé le monde, c\u2019est la répétition. »', 360, 368, 500, 70, t.accent2, 'Georgia', 20, false, 1, true), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Ce que ça a débloqué', 96, 84, 640, 60, t.text, 'Georgia', 40, true), 'rise', 0),
+        anim(text('20 M', 96, 170, 320, 130, t.accent2, 'Georgia', 96, true), 'zoom', 1),
+        anim(text('d\u2019ouvrages imprimés\navant l\u2019an 1500', 96, 316, 320, 70, t.text, 'Arial', 20, false, .8), 'rise', 1),
+        anim(text('— L\u2019alphabétisation des villes\n— La Réforme qui se diffuse\n— La science qui se publie et se discute', 480, 180, 380, 180, t.text, 'Arial', 21, false, .9), 'rise', 2),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(text('Merci de votre écoute', 96, 190, 700, 80, t.text, 'Georgia', 46, true), 'typewriter', 0),
+        anim(shape('rect', 96, 296, 140, 2, t.accent2), 'fade', 1),
+        anim(text('Sources : Musée de l\u2019imprimerie · Encyclopédie Universalis · Manuel p. 112-118', 96, 330, 720, 40, t.text, 'Georgia', 18, false, .7, true), 'rise', 2),
+      ] },
+    ] }) },
+  {
+    id: 'sciences',
+    name: 'Méthode',
+    category: 'Sciences',
+    description: 'Vert profond, protocole en étapes et graphiques sobres. Pour une démarche qui tient la route.',
+    theme: { name: 'Laboratoire', bg: '#f2f7f5', text: '#12332b', accent: '#0f766e', accent2: '#d97706' , fontTitle: 'Verdana', fontBody: 'Arial' },
+    build: (t) => ({ title: 'Méthode scientifique', slides: [
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('TP — Sciences physiques', 96, 120, 420, 36, t.accent, 'Verdana', 16, true), 'fade', 0),
+        anim(text('La densité des liquides\ndépend-elle de la température ?', 96, 176, 780, 150, t.text, 'Verdana', 40, true), 'rise', 1),
+        anim(shape('rect', 96, 350, 120, 8, t.accent2), 'zoom', 2),
+        anim(text('Hypothèse, protocole, résultats, conclusion.', 96, 392, 560, 40, t.text, 'Verdana', 19, false, .7), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Hypothèse', 96, 84, 400, 56, t.text, 'Verdana', 38, true), 'rise', 0),
+        anim(shape('rect', 96, 160, 4, 200, t.accent), 'fade', 1),
+        anim(text('Nous supposons que la masse volumique de l\u2019eau diminue quand la température augmente : un même volume pèsera donc moins lourd à chaud.', 130, 180, 700, 160, t.text, 'Verdana', 22, false, .9), 'rise', 2),
+        anim(text('Prévision vérifiable : le picéometre indiquera une densité plus faible à 80 °C qu\u2019à 10 °C.', 130, 356, 700, 60, t.accent, 'Verdana', 20, true), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Protocole', 96, 84, 500, 56, t.text, 'Verdana', 38, true), 'rise', 0),
+        anim(text('Étape 1\nMesurer 200 mL d\u2019eau à 10 °C, peser.', 96, 170, 400, 90, t.text, 'Verdana', 20, false, .9), 'slide', 1),
+        anim(text('Étape 2\nChauffer à 40 °C puis 80 °C, peser à chaque fois.', 520, 170, 360, 90, t.text, 'Verdana', 20, false, .9), 'rise', 2),
+        anim(text('Étape 3\nRecommencer 3 fois, calculer la moyenne.\nConstantes : volume fixe, balance au centigramme.', 96, 290, 780, 100, t.text, 'Verdana', 20, false, .9), 'fade', 3),
+        anim(shape('rect', 96, 410, 768, 2, '#cfe3dc'), 'fade', 4),
+        anim(text('Sécurité : gants + lunettes, bec électrique sous surveillance.', 96, 430, 700, 40, t.accent2, 'Verdana', 18, true), 'fade', 4),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Résultats', 96, 84, 500, 56, t.text, 'Verdana', 38, true), 'rise', 0),
+        anim(text('Masse de 200 mL (g)', 96, 152, 500, 30, t.text, 'Verdana', 16, false, .6), 'fade', 1),
+        anim(text('10 °C → 199,8 g\n40 °C → 197,4 g\n80 °C → 193,9 g', 96, 192, 420, 140, t.text, 'Verdana', 24, false, .92), 'rise', 2),
+        anim(text('−0,6 %', 560, 192, 300, 110, t.accent, 'Verdana', 64, true), 'zoom', 2),
+        anim(text('de masse pour +70 °C', 560, 312, 300, 40, t.text, 'Verdana', 18, false, .75), 'rise', 3),
+        anim(text('L\u2019écart dépasse largement l\u2019incertitude de mesure (±0,05 g).', 96, 380, 768, 44, t.text, 'Verdana', 19, false, .8), 'fade', 4),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(text('Conclusion', 96, 96, 400, 60, t.text, 'Verdana', 40, true), 'rise', 0),
+        anim(text('L\u2019hypothèse est validée : la densité de l\u2019eau diminue bien avec la température, car l\u2019agitation thermique augmente la distance moyenne entre molécules.', 96, 180, 768, 130, t.text, 'Verdana', 23, false, .92), 'rise', 1),
+        anim(text('Ouverture : que se passe-t-il entre 0 et 4 °C, où le comportement s\u2019inverse ?', 96, 340, 700, 60, t.accent, 'Verdana', 21, true), 'rise', 2),
+      ] },
+    ] }) },
+  {
+    id: 'marketing',
+    name: 'Campagne',
+    category: 'Marketing',
+    description: 'Violet éclatant, cibles et KPI assumés. Pour vendre une idée à une direction marketing.',
+    theme: { name: 'Éclat', bg: '#3b0764', text: '#fdf4ff', accent: '#f472b6', accent2: '#facc15' , fontTitle: 'Trebuchet MS', fontBody: 'Verdana' },
+    build: (t) => ({ title: 'Campagne', slides: [
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(shape('star', 720, 80, 150, 150, t.accent), 'bounce', 1),
+        anim(text('CAMPAGNE Q3', 96, 130, 300, 36, t.accent2, 'Arial', 17, true), 'fade', 0),
+        anim(text('Cible 18-25 :\nles toucher où ils sont', 96, 186, 780, 150, t.text, 'Arial', 50, true), 'rise', 1),
+        anim(text('Plan média, budget et objectifs de la saison', 96, 366, 560, 44, t.text, 'Arial', 20, false, .75), 'rise', 2),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Qui vise-t-on ?', 96, 84, 460, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 170, 350, 280, t.accent), 'zoom', 1),
+        anim(text('Le cœur de cible\n18-25 ans, urbains,\n3 h/jour sur les réseaux,\nsensible aux preuves\net aux avis entre pairs.', 120, 200, 310, 220, '#3b0764', 'Arial', 20, true), 'rise', 2),
+        anim(text('— 68 % découvrent via une vidéo courte\n— 41 % achètent après un avis créateur\n— 12 % seulement voient la TV', 500, 190, 370, 200, t.text, 'Arial', 21, false, .92), 'rise', 3),
+        anim(text('→ Priorité aux formats courts et aux partenariats créateurs.', 500, 404, 370, 60, t.accent2, 'Arial', 19, true), 'rise', 4),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Deux canaux, un message', 96, 84, 700, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(text('Réseaux sociaux\n— Vidéos créateurs (60 % du budget)\n— Interactions en direct', 96, 180, 380, 180, t.text, 'Arial', 21, false, .9), 'slide', 1),
+        anim(shape('rect', 478, 184, 2, 170, t.accent), 'fade', 2),
+        anim(text('Événementiel\n— Pop-ups dans 4 villes (40 %)\n— Échantillons et jeux', 530, 180, 340, 180, t.text, 'Arial', 21, false, .9), 'rise', 2),
+        anim(text('Même accroche partout : « Essaye, dis-nous. »', 96, 392, 720, 44, t.accent2, 'Arial', 20, true), 'fade', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Objectifs chiffrés', 96, 84, 560, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(text('5 M', 96, 170, 240, 120, t.accent, 'Arial', 84, true), 'zoom', 1),
+        anim(text('vues cumulées visées', 96, 300, 260, 40, t.text, 'Arial', 18, false, .75), 'rise', 1),
+        anim(text('+25 k', 372, 170, 260, 120, t.accent2, 'Arial', 84, true), 'zoom', 2),
+        anim(text('nouveaux abonnés', 372, 300, 260, 40, t.text, 'Arial', 18, false, .75), 'rise', 2),
+        anim(text('×2,4', 660, 170, 220, 120, t.accent, 'Arial', 76, true), 'zoom', 3),
+        anim(text('retour sur investissement attendu', 660, 300, 220, 60, t.text, 'Arial', 18, false, .75), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(shape('ellipse', 660, 300, 200, 200, t.accent2), 'float', 0),
+        anim(text('Lancer en juin', 96, 190, 560, 90, t.text, 'Arial', 60, true), 'rise', 1),
+        anim(text('Validation budget demandée avant le 30 mai.', 96, 306, 520, 44, t.accent2, 'Arial', 21, false, .85), 'rise', 2),
+      ] },
+    ] }) },
+  {
+    id: 'portfolio',
+    name: 'Portfolio',
+    category: 'Portfolio',
+    description: 'Noir profond, dorures et grandes images. Pour laisser parler vos réalisations.',
+    theme: { name: 'Galerie', bg: '#111113', text: '#f5f5f4', accent: '#d6c7a1', accent2: '#8e95a5' , fontTitle: 'Georgia', fontBody: 'Arial' },
+    build: (t) => ({ title: 'Portfolio', slides: [
+      { background: t.bg, transition: 'fade', elements: [
+        anim(shape('rect', 96, 132, 768, 2, t.accent), 'fade', 0),
+        anim(text('CAMILLE DUPONT', 96, 170, 600, 40, t.accent, 'Georgia', 20, true), 'fade', 1),
+        anim(text('Design produit,\navec exigence.', 96, 226, 760, 150, t.text, 'Georgia', 54, true), 'rise', 2),
+        anim(text('Sélection de projets 2023 — 2025', 96, 400, 500, 40, t.text, 'Georgia', 19, false, .65, true), 'fade', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('À propos', 96, 84, 400, 60, t.text, 'Georgia', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 164, 4, 230, t.accent), 'fade', 1),
+        anim(text('Sept ans de design produit entre Lyon et Berlin. J\u2019accompagne les équipes de l\u2019idée au produit livré, avec une obsession : la simplicité d\u2019usage.', 130, 180, 640, 150, t.text, 'Georgia', 24, false, .92), 'rise', 2),
+        anim(text('Design d\u2019interface · Recherche utilisateur · Design system', 130, 356, 640, 40, t.accent, 'Georgia', 19, false, .8, true), 'fade', 3),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Projet 01 — Application bancaire', 96, 84, 760, 56, t.text, 'Georgia', 36, true), 'rise', 0),
+        anim(shape('rect', 96, 160, 480, 290, t.accent), 'zoom', 1),
+        anim(text('Aperçu projet', 240, 290, 200, 40, t.bg, 'Georgia', 20, true, .9), 'fade', 2),
+        anim(text('+42 %', 616, 180, 250, 90, t.accent, 'Georgia', 58, true), 'zoom', 2),
+        anim(text('d\u2019ouvertures de compte\naprès refonte du parcours', 616, 286, 250, 70, t.text, 'Arial', 17, false, .8), 'rise', 3),
+        anim(text('Rôle : direction design · Équipe de 5 · 6 mois', 616, 380, 250, 60, t.text, 'Arial', 16, false, .6), 'fade', 4),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Projet 02 — Refonte e-commerce', 96, 84, 760, 56, t.text, 'Georgia', 36, true), 'rise', 0),
+        anim(text('Un catalogue de 12 000 références clarifié :\nnavigation à deux niveaux, recherche unifiée, fiche produit repensée.', 96, 170, 420, 150, t.text, 'Arial', 21, false, .9), 'slide', 1),
+        anim(shape('rect', 560, 160, 304, 290, t.accent2), 'zoom', 2),
+        anim(text('Aperçu projet', 600, 290, 220, 40, t.bg, 'Georgia', 20, true, .9), 'fade', 3),
+        anim(text('Panier moyen +18 % · Abandon −23 %', 96, 350, 420, 44, t.accent, 'Georgia', 19, true, .9), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(text('Travaillons ensemble', 96, 200, 700, 80, t.text, 'Georgia', 50, true), 'typewriter', 0),
+        anim(shape('rect', 96, 306, 120, 2, t.accent), 'fade', 1),
+        anim(text('camille@exemple.fr · camilledupont.design', 96, 338, 600, 40, t.accent, 'Georgia', 20, false, .85), 'rise', 2),
+      ] },
+    ] }) },
+  {
+    id: 'personnel',
+    name: 'Qui suis-je',
+    category: 'Présentation personnelle',
+    description: 'Crème, ocre et chaleur. Pour se présenter sans se prendre au sérieux.',
+    theme: { name: 'Atelier', bg: '#fffbeb', text: '#292524', accent: '#d97706', accent2: '#0f766e' , fontTitle: 'Georgia', fontBody: 'Verdana' },
+    build: (t) => ({ title: 'Qui suis-je', slides: [
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(shape('ellipse', 700, 90, 170, 170, t.accent2), 'float', 0),
+        anim(text('Bonjour !', 96, 170, 400, 90, t.text, 'Trebuchet MS', 64, true), 'bounce', 1),
+        anim(text('Je m\u2019appelle Lucas, j\u2019ai 15 ans\net trois passions un peu bizarres.', 96, 290, 620, 100, t.text, 'Trebuchet MS', 24, false, .85), 'rise', 2),
+        anim(shape('rect', 96, 410, 90, 6, t.accent), 'fade', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Mon parcours en 3 dates', 96, 84, 700, 60, t.text, 'Trebuchet MS', 40, true), 'rise', 0),
+        anim(shape('rect', 120, 300, 720, 4, t.accent), 'fade', 1),
+        anim(shape('ellipse', 132, 288, 28, 28, t.accent), 'zoom', 1),
+        anim(text('2019\nPremier robot\nen carton', 96, 210, 210, 80, t.text, 'Arial', 19, true), 'rise', 1),
+        anim(shape('ellipse', 400, 288, 28, 28, t.accent), 'zoom', 2),
+        anim(text('2022\nClub échecs\nde la ville', 364, 210, 210, 80, t.text, 'Arial', 19, true), 'rise', 2),
+        anim(shape('ellipse', 668, 288, 28, 28, t.accent2), 'zoom', 3),
+        anim(text('2024\nStage dans\nune start-up', 632, 210, 210, 80, t.text, 'Arial', 19, true), 'rise', 3),
+        anim(text('Chaque étape m\u2019a appris la même chose : on progresse en fabriquant.', 96, 360, 768, 60, t.text, 'Trebuchet MS', 20, false, .8), 'fade', 4),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Ce que j\u2019aime (vraiment)', 96, 84, 700, 60, t.text, 'Trebuchet MS', 40, true), 'rise', 0),
+        anim(text('Les robots\n— Je construis des petits automates\n— Championnat régional 2024', 96, 180, 380, 150, t.text, 'Arial', 21, false, .9), 'slide', 1),
+        anim(shape('rect', 478, 184, 2, 150, t.accent), 'fade', 2),
+        anim(text('Les échecs\n— 4e du championnat départemental\n— J\u2019anime l\u2019atelier du mercredi', 530, 180, 350, 150, t.text, 'Arial', 21, false, .9), 'rise', 2),
+        anim(text('Le fil rouge : comprendre comment ça marche, puis l\u2019expliquer aux autres.', 96, 372, 768, 60, t.accent, 'Trebuchet MS', 21, true), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Mon projet cette année', 96, 84, 700, 60, t.text, 'Trebuchet MS', 40, true), 'rise', 0),
+        anim(shape('rect', 96, 170, 768, 130, t.accent2), 'zoom', 1),
+        anim(text('Créer un robot qui range la salle de technologie. Objectif : un prototype fonctionnel avant les vacances de février.', 130, 200, 700, 80, '#fffbeb', 'Trebuchet MS', 23, true), 'reveal', 2),
+        anim(text('Ce dont j\u2019ai besoin : un budget de 60 € et un binôme motivé. Postulez !', 96, 340, 720, 60, t.text, 'Trebuchet MS', 21, false, .85), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(text('Merci !', 96, 180, 400, 100, t.text, 'Trebuchet MS', 72, true), 'bounce', 0),
+        anim(text('Des questions ? C\u2019est le moment.', 96, 310, 500, 44, t.text, 'Trebuchet MS', 24, false, .75), 'rise', 1),
+        anim(shape('star', 680, 330, 130, 130, t.accent), 'float', 2),
+      ] },
+    ] }) },
+  {
+    id: 'expose',
+    name: 'Exposé',
+    category: 'Projet scolaire',
+    description: 'Indigo clair, plan limpide et sources citées. Pour un projet de classe bien noté.',
+    theme: { name: 'Cahier', bg: '#eef2ff', text: '#1e1b4b', accent: '#4f46e5', accent2: '#ea580c' , fontTitle: 'Trebuchet MS', fontBody: 'Arial' },
+    build: (t) => ({ title: 'Exposé', slides: [
+      { background: t.bg, transition: 'fade', elements: [
+        anim(shape('rect', 96, 120, 90, 8, t.accent), 'zoom', 0),
+        anim(text('Exposé de SVT', 96, 152, 400, 40, t.accent, 'Arial', 18, true), 'fade', 1),
+        anim(text('Le recyclage du papier\nfonctionne-t-il vraiment ?', 96, 208, 780, 140, t.text, 'Arial', 46, true), 'rise', 2),
+        anim(text('Par Inès et Malo · 3e C · Mars 2025', 96, 372, 560, 40, t.text, 'Arial', 19, false, .7), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Notre plan', 96, 84, 400, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(text('1.  Le problème : combien de papier gaspillé ?\n2.  L\u2019expérience : fabriquer du papier recyclé\n3.  Les résultats : ce que ça change vraiment\n4.  Notre conclusion et nos sources', 96, 180, 740, 200, t.text, 'Arial', 24, false, .92), 'rise', 1),
+        anim(shape('rect', 96, 400, 768, 2, t.accent), 'fade', 2),
+      ] },
+      { background: t.bg, transition: 'fade', elements: [
+        anim(text('Le problème', 96, 84, 400, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(text('17 kg', 96, 170, 300, 120, t.accent, 'Arial', 84, true), 'zoom', 1),
+        anim(text('de papier par an et par collégien, dont la moitié finit à la poubelle.', 96, 306, 340, 70, t.text, 'Arial', 20, false, .85), 'rise', 2),
+        anim(text('— 1 tonne de papier recyclé = 17 arbres épargnés\n— Mais recycler consomme aussi de l\u2019eau et de l\u2019énergie\n— Alors, quel est le vrai bilan ?', 480, 180, 390, 200, t.text, 'Arial', 21, false, .92), 'rise', 3),
+      ] },
+      { background: t.bg, transition: 'slide-left', elements: [
+        anim(text('Notre expérience', 96, 84, 700, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(text('Semaine 1\n— Collecte de 2 kg de vieux papiers\n— Mixage, trempage, pressage', 96, 170, 400, 150, t.text, 'Arial', 21, false, .9), 'slide', 1),
+        anim(text('Résultat\n— 14 feuilles obtenues\n— Qualité : correcte pour le brouillon\n— Coût en eau : 8 litres', 540, 170, 330, 150, t.text, 'Arial', 21, false, .9), 'rise', 2),
+        anim(shape('rect', 96, 348, 768, 2, t.accent), 'fade', 2),
+        anim(text('Photos de l\u2019expérience à insérer ici.', 96, 370, 500, 40, t.accent2, 'Arial', 18, true), 'fade', 3),
+      ] },
+      { background: t.bg, transition: 'zoom', elements: [
+        anim(text('Conclusion', 96, 110, 400, 60, t.text, 'Arial', 40, true), 'rise', 0),
+        anim(text('Recycler fonctionne, mais le meilleur déchet reste celui qu\u2019on ne produit pas : imprimer moins, réutiliser plus.', 96, 190, 768, 100, t.text, 'Arial', 24, false, .92), 'rise', 1),
+        anim(shape('rect', 96, 320, 768, 2, t.accent), 'fade', 2),
+        anim(text('Sources : ADEME (ademe.fr) · Livret SVT 3e, chapitre 4 · Interview du gardien, expert en papier du collège', 96, 348, 768, 60, t.text, 'Arial', 17, false, .7), 'fade', 3),
+        anim(text('Merci de votre attention !', 96, 428, 500, 44, t.accent, 'Arial', 24, true), 'bounce', 2),
       ] },
     ] }) },
 ];
@@ -921,6 +1380,50 @@ function select(id, additive) {
   renderProps();
 }
 
+function alignSelection(mode) {
+  const els = selectionElements();
+  if (els.length < 2) return false;
+  const minX = Math.min(...els.map((el) => el.x));
+  const minY = Math.min(...els.map((el) => el.y));
+  const maxX = Math.max(...els.map((el) => el.x + el.w));
+  const maxY = Math.max(...els.map((el) => el.y + el.h));
+  els.forEach((el) => {
+    if (mode === 'left') el.x = minX;
+    else if (mode === 'right') el.x = maxX - el.w;
+    else if (mode === 'hcenter') el.x = (minX + maxX) / 2 - el.w / 2;
+    else if (mode === 'top') el.y = minY;
+    else if (mode === 'bottom') el.y = maxY - el.h;
+    else if (mode === 'vcenter') el.y = (minY + maxY) / 2 - el.h / 2;
+  });
+  commit();
+  renderSlide();
+  renderThumbs();
+  renderProps();
+  return true;
+}
+
+function distributeSelection(axis) {
+  const els = selectionElements();
+  if (els.length < 3) return false;
+  const sorted = els.slice().sort((a, b) => axis === 'h' ? a.x - b.x : a.y - b.y);
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  const start = axis === 'h' ? first.x : first.y;
+  const end = axis === 'h' ? last.x + last.w : last.y + last.h;
+  const totalSize = sorted.reduce((sum, el) => sum + (axis === 'h' ? el.w : el.h), 0);
+  const gap = (end - start - totalSize) / (sorted.length - 1);
+  let cursor = start;
+  sorted.forEach((el) => {
+    if (axis === 'h') { el.x = cursor; cursor += el.w + gap; }
+    else { el.y = cursor; cursor += el.h + gap; }
+  });
+  commit();
+  renderSlide();
+  renderThumbs();
+  renderProps();
+  return true;
+}
+
 function selectAllElements() {
   selectionIds = currentSlide().elements.filter((el) => !el.locked).map((el) => el.id);
   selectedId = selectionIds[selectionIds.length - 1] || null;
@@ -1256,11 +1759,7 @@ function renderProps() {
       label: template.name,
       onClick: () => applyTemplate(template),
     })))]));
-    holder.appendChild(propGroup('Thème', [chipGrid(THEMES.map((theme) => ({
-      label: theme.name,
-      colors: [theme.bg, theme.accent, theme.accent2],
-      onClick: () => applyTheme(theme),
-    })))]));
+    holder.appendChild(propGroup('Thème', [themeChipGrid()]));
     holder.appendChild(propGroup('Aide', [
       htmlRow('<p class="hint">Sélectionnez un élément sur la diapositive pour éditer ses propriétés.<br><br>Alt + glisser duplique un élément. Double-clic sur un texte : l’éditer. Double-clic sur le fond : créer un texte.<br><br>Ctrl+C / Ctrl+X / Ctrl+V pour copier, couper, coller. Les touches [ et ] changent l’ordre des calques.<br><br>Glissez-déposez les miniatures pour réordonner les diapositives.</p>'),
     ]));
@@ -1521,10 +2020,10 @@ function previewAnimation(el) {
 function chipGrid(definitions) {
   const grid = document.createElement('div');
   grid.className = 'chip-grid';
-  definitions.forEach(({ label, colors, onClick }) => {
+  definitions.forEach(({ label, colors, onClick, onDelete }) => {
     const chip = document.createElement('button');
     chip.className = 'chip';
-    chip.title = label;
+    chip.title = label + (onDelete ? ' (cliquez sur × pour supprimer)' : '');
     if (colors) {
       const swatch = document.createElement('span');
       swatch.className = 'chip-swatch';
@@ -1536,10 +2035,32 @@ function chipGrid(definitions) {
     } else {
       chip.textContent = label;
     }
+    if (onDelete) {
+      const del = document.createElement('span');
+      del.className = 'chip-del';
+      del.textContent = '×';
+      del.title = 'Supprimer ce thème';
+      del.setAttribute('role', 'button');
+      del.setAttribute('aria-label', 'Supprimer le thème ' + label);
+      del.addEventListener('click', (event) => {
+        event.stopPropagation();
+        onDelete();
+      });
+      chip.appendChild(del);
+    }
     chip.addEventListener('click', onClick);
     grid.appendChild(chip);
   });
   return grid;
+}
+
+function themeChipGrid() {
+  return chipGrid(allThemes().map((theme) => ({
+    label: theme.name,
+    colors: [theme.bg, theme.accent, theme.accent2],
+    onClick: () => applyTheme(theme),
+    onDelete: theme.custom ? () => deleteCustomTheme(theme.name) : null,
+  })));
 }
 
 function applyTemplate(template) {
@@ -1556,14 +2077,16 @@ function applyTemplate(template) {
   toast('Modèle « ' + template.name + ' » appliqué (Ctrl+Z pour annuler).');
 }
 
-function applyTheme(theme) {
-  activeTheme = theme;
-  const slide = currentSlide();
+const THEME_TITLE_FONT_MIN = 32;
+
+function applyThemeToSlide(slide, theme) {
   slide.background = theme.bg;
   let shapeIndex = 0;
   slide.elements.forEach((el) => {
     if (el.type === 'text') {
       el.color = theme.text;
+      const font = el.fontSize >= THEME_TITLE_FONT_MIN ? theme.fontTitle : theme.fontBody;
+      if (font) el.fontFamily = font;
     } else if (STROKE_SHAPES.has(el.type)) {
       el.stroke = shapeIndex % 2 === 0 ? theme.accent : theme.accent2;
       if (!el.strokeWidth) el.strokeWidth = 4;
@@ -1578,13 +2101,67 @@ function applyTheme(theme) {
     } else if (el.type === 'table') {
       el.color = theme.text;
       el.headerFill = theme.accent;
+      if (theme.fontBody) el.fontFamily = theme.fontBody;
     }
   });
+}
+
+function applyTheme(theme) {
+  activeTheme = theme;
+  doc.slides.forEach((slide) => applyThemeToSlide(slide, theme));
   commit();
   renderSlide();
   renderThumbs();
   renderProps();
-  toast('Thème « ' + theme.name + ' » appliqué.');
+  toast('Thème « ' + theme.name + ' » appliqué aux ' + doc.slides.length + ' diapositive(s) (Ctrl+Z pour annuler).');
+}
+
+const CHECK_TOLERANCE = 8;
+
+function checkLayoutIssues() {
+  const issues = [];
+  doc.slides.forEach((slide, si) => {
+    slide.elements.forEach((el) => {
+      if (el.x < -CHECK_TOLERANCE || el.y < -CHECK_TOLERANCE || el.x + el.w > SLIDE_W + CHECK_TOLERANCE || el.y + el.h > SLIDE_H + CHECK_TOLERANCE) {
+        issues.push({ si, kind: 'hors-cadre' });
+      }
+    });
+    const texts = slide.elements.filter((el) => el.type === 'text' && (el.text || '').trim());
+    for (let i = 0; i < texts.length; i++) {
+      for (let j = i + 1; j < texts.length; j++) {
+        const a = texts[i];
+        const b = texts[j];
+        const ox = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+        const oy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+        if (ox > 20 && oy > 12 && ox * oy > Math.min(a.w * a.h, b.w * b.h) * 0.25) {
+          issues.push({ si, kind: 'superposition' });
+        }
+      }
+    }
+  });
+  return issues;
+}
+
+function runLayoutCheck() {
+  const issues = checkLayoutIssues();
+  if (!issues.length) {
+    toast('Aucun problème de mise en page détecté. ✓');
+    return;
+  }
+  const slidesTouched = Array.from(new Set(issues.map((issue) => issue.si)));
+  goToSlide(slidesTouched[0]);
+  toast(issues.length + ' problème(s) de mise en page sur ' + slidesTouched.length + ' diapositive(s). Diapositive ' + (slidesTouched[0] + 1) + ' affichée : vérifiez les éléments hors cadre ou les textes superposés.');
+}
+
+function refreshThemeUI() {
+  if (activeRailTab) {
+    const panel = $('#side-panel');
+    if (panel && !panel.hidden) {
+      panel.innerHTML = '';
+      buildRailPanel(activeRailTab, panel);
+    }
+  }
+  renderProps();
 }
 
 function textareaRow(label, value, onInput, onChange) {
@@ -1838,11 +2415,173 @@ async function aiGenerate(mode) {
   }
 }
 
+let wizardPlan = null;
+
+function fillWizardStyles() {
+  const select = $('#wiz-style');
+  if (!select || select.options.length) return;
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = 'Thème actuel (' + activeTheme.name + ')';
+  select.appendChild(none);
+  PACKS.forEach((pack) => {
+    const option = document.createElement('option');
+    option.value = pack.id;
+    option.textContent = pack.name + ' — ' + pack.category;
+    select.appendChild(option);
+  });
+}
+
+function wizardPrompt() {
+  const subject = $('#wiz-subject').value.trim();
+  const audience = $('#wiz-audience').value.trim();
+  const goal = $('#wiz-goal').value;
+  const count = Math.min(12, Math.max(3, parseInt($('#wiz-count').value, 10) || 5));
+  if (!subject) {
+    aiStatus('Indiquez d’abord le sujet de la présentation.', true);
+    return null;
+  }
+  $('#wiz-count').value = count;
+  return {
+    subject,
+    audience,
+    goal: { informer: 'informer', persuader: 'persuader', former: 'former / expliquer', projet: 'présenter un projet' }[goal] || 'informer',
+    count,
+  };
+}
+
+async function proposeWizardPlan() {
+  const input = wizardPrompt();
+  if (!input) return;
+  if (!getAiKey()) {
+    aiStatus('Une clé API Mistral est nécessaire pour proposer un plan. Collez-la ci-dessous — elle reste dans votre navigateur.', true);
+    $('#ai-key-row').hidden = false;
+    $('#ai-key').focus();
+    return;
+  }
+  aiStatus('L’IA prépare un plan de ' + input.count + ' diapositives…', false, true);
+  try {
+    const raw = await aiChat([
+      { role: 'system', content: 'Tu es un assistant de création de présentations. Propose un plan structuré. Réponds UNIQUEMENT avec du JSON valide (aucun texte autour), en français, style concis et professionnel : [{"title":"titre de la diapositive","bullets":["point 1","point 2"]}] — exactement ' + input.count + ' objets, du titre d’introduction à la conclusion.' },
+      { role: 'user', content: 'Sujet : ' + input.subject + (input.audience ? '. Public : ' + input.audience : '') + '. Objectif : ' + input.goal + '. Nombre de diapositives : ' + input.count + '.' },
+    ], 1600);
+    const parsed = parseAiJson(raw);
+    const specs = (Array.isArray(parsed) ? parsed : [parsed]).filter((s) => s && s.title).slice(0, input.count);
+    if (!specs.length) throw new Error('BAD_JSON');
+    wizardPlan = specs.map((spec) => ({ title: String(spec.title), bullets: (spec.bullets || []).map(String) }));
+    renderWizardPlan();
+    aiHideStatus();
+  } catch (error) {
+    if (error.message === 'BAD_JSON') aiStatus('L’IA a renvoyé un plan inattendu. Réessayez.', true);
+    else if (error.message.startsWith('HTTP 401') || error.message.startsWith('HTTP 403')) {
+      aiStatus('Clé refusée par l’API Mistral. Vérifiez-la ci-dessous.', true);
+      $('#ai-key-row').hidden = false;
+    } else aiStatus('Connexion à l’IA impossible : ' + error.message, true);
+  }
+}
+
+function renderWizardPlan() {
+  const holder = $('#wiz-plan');
+  holder.innerHTML = '';
+  holder.hidden = false;
+  $('#wiz-create-row').hidden = false;
+  const label = document.createElement('p');
+  label.className = 'ai-note';
+  label.textContent = 'Modifiez librement le plan : chaque ligne des zones de texte devient une puce.';
+  holder.appendChild(label);
+  wizardPlan.forEach((step, index) => {
+    const card = document.createElement('div');
+    card.className = 'wiz-step';
+    const head = document.createElement('div');
+    head.className = 'wiz-step-head';
+    const num = document.createElement('span');
+    num.textContent = (index + 1) + '.';
+    const title = document.createElement('input');
+    title.type = 'text';
+    title.value = step.title;
+    title.maxLength = 120;
+    title.spellcheck = false;
+    title.addEventListener('input', () => { step.title = title.value; });
+    const remove = document.createElement('button');
+    remove.textContent = '×';
+    remove.title = 'Retirer cette diapositive du plan';
+    remove.setAttribute('aria-label', 'Retirer la diapositive ' + (index + 1));
+    remove.addEventListener('click', () => {
+      if (wizardPlan.length <= 2) { aiStatus('Gardez au moins 2 diapositives dans le plan.', true); return; }
+      wizardPlan.splice(index, 1);
+      renderWizardPlan();
+    });
+    head.appendChild(num);
+    head.appendChild(title);
+    head.appendChild(remove);
+    const bullets = document.createElement('textarea');
+    bullets.rows = 3;
+    bullets.value = step.bullets.join('\n');
+    bullets.spellcheck = false;
+    bullets.addEventListener('input', () => { step.bullets = bullets.value.split('\n').filter((line) => line.trim()); });
+    card.appendChild(head);
+    card.appendChild(bullets);
+    holder.appendChild(card);
+  });
+}
+
+function wizardSlide(spec, index, total) {
+  if (index === 0) {
+    const subtitle = $('#wiz-audience').value.trim();
+    const elements = [
+      shape('rect', 96, 240, 110, 10, activeTheme.accent2),
+      text(spec.title, 96, 270, 740, 100, activeTheme.text, activeTheme.fontTitle || 'Georgia', 54, true),
+    ];
+    if (subtitle) elements.push(text(subtitle, 96, 386, 640, 50, activeTheme.text, activeTheme.fontBody || 'Arial', 24, false, .75));
+    return { background: activeTheme.bg, elements };
+  }
+  if (index === total - 1 && total > 2) {
+    return { background: activeTheme.bg, elements: [
+      shape('rect', 96, 140, 96, 10, activeTheme.accent2),
+      text(spec.title, 96, 180, 740, 90, activeTheme.text, activeTheme.fontTitle || 'Georgia', 48, true),
+      text((spec.bullets || []).map((b) => '— ' + b).join('\n'), 96, 300, 700, 160, activeTheme.text, activeTheme.fontBody || 'Arial', 24, false, .9),
+    ] };
+  }
+  return aiSlideToSlide(spec);
+}
+
+async function createWizardDoc() {
+  if (!wizardPlan || !wizardPlan.length) {
+    aiStatus('Proposez d’abord un plan avec « Proposer un plan ».', true);
+    return;
+  }
+  const steps = wizardPlan.filter((step) => step.title.trim());
+  if (steps.length < 2) {
+    aiStatus('Le plan doit contenir au moins 2 diapositives avec un titre.', true);
+    return;
+  }
+  const hasContent = doc && doc.slides.some((slide) => slide.elements.length > 0);
+  if (hasContent && !window.confirm('Créer une nouvelle présentation à partir de ce plan ?\n\nLe document actuel reste enregistré dans « Mes présentations ».')) return;
+  const styleId = $('#wiz-style').value;
+  const pack = styleId ? PACKS.find((p) => p.id === styleId) : null;
+  if (pack) activeTheme = pack.theme;
+  const subject = $('#wiz-subject').value.trim();
+  const built = steps.map((step, index) => wizardSlide(step, index, steps.length));
+  doc = { title: subject || 'Présentation', slides: built };
+  current = 0;
+  selectedId = null;
+  selectionIds = [];
+  history = [snapshot()];
+  historyIndex = 0;
+  commit();
+  persistProject(true);
+  $('#doc-title').value = doc.title;
+  openEditorView();
+  closeAi();
+  toast('Présentation créée : ' + doc.slides.length + ' diapositives. Modifiez tout ce que vous voulez.');
+}
+
 function openAi() {
   $('#ai-overlay').hidden = false;
   updateAiKeyState();
   if (!getAiKey()) $('#ai-key-row').hidden = false;
   else $('#ai-key-row').hidden = true;
+  fillWizardStyles();
   $('#ai-prompt').focus();
 }
 
@@ -1893,6 +2632,9 @@ function demoDeck() {
 }
 
 function loadPack(pack) {
+  const hasContent = doc && doc.slides.some((slide) => slide.elements.length > 0);
+  if (hasContent && !window.confirm('Charger le modèle « ' + pack.name + ' » ?\n\nLe document actuel reste enregistré dans « Mes présentations ».'))
+    return;
   const built = pack.build(pack.theme);
   activeTheme = pack.theme;
   doc = {
@@ -1953,15 +2695,88 @@ function packCard(pack) {
   badge.className = 'pack-badge';
   badge.textContent = pack.category;
   meta.appendChild(name);
+  const count = document.createElement('span');
+  count.className = 'pack-count';
+  count.textContent = pack.build(pack.theme).slides.length + ' diapos';
   meta.appendChild(badge);
+  meta.appendChild(count);
   const desc = document.createElement('span');
   desc.className = 'pack-desc';
   desc.textContent = pack.description;
   card.appendChild(preview);
   card.appendChild(meta);
   card.appendChild(desc);
-  card.addEventListener('click', () => loadPack(pack));
+  card.addEventListener('click', () => openPackPreview(pack));
   return card;
+}
+
+let packPreviewEl = null;
+
+function closePackPreview() {
+  if (packPreviewEl) { packPreviewEl.remove(); packPreviewEl = null; }
+}
+
+function openPackPreview(pack) {
+  closePackPreview();
+  const built = pack.build(pack.theme);
+  const overlay = document.createElement('div');
+  overlay.id = 'pack-preview';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-label', 'Aperçu du modèle ' + pack.name);
+  const card = document.createElement('div');
+  card.className = 'pack-preview-card';
+  const head = document.createElement('div');
+  head.className = 'pack-preview-head';
+  const titleBox = document.createElement('div');
+  const title = document.createElement('h3');
+  title.textContent = pack.name;
+  const badge = document.createElement('span');
+  badge.className = 'pack-badge';
+  badge.textContent = pack.category + ' · ' + built.slides.length + ' diapositives';
+  titleBox.appendChild(title);
+  titleBox.appendChild(badge);
+  head.appendChild(titleBox);
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'ghost';
+  closeBtn.textContent = '✕ Fermer';
+  closeBtn.setAttribute('aria-label', 'Fermer l\u2019aperçu');
+  closeBtn.addEventListener('click', closePackPreview);
+  head.appendChild(closeBtn);
+  const desc = document.createElement('p');
+  desc.className = 'pack-preview-desc';
+  desc.textContent = pack.description;
+  const grid = document.createElement('div');
+  grid.className = 'pack-preview-grid';
+  built.slides.forEach((slide) => {
+    const preview = document.createElement('div');
+    preview.className = 'pack-preview-slide';
+    const inner = document.createElement('div');
+    inner.className = 'thumb-inner';
+    renderSlideInto(inner, slide, false);
+    preview.appendChild(inner);
+    grid.appendChild(preview);
+  });
+  const foot = document.createElement('div');
+  foot.className = 'pack-preview-foot';
+  const note = document.createElement('span');
+  note.textContent = 'Tout reste modifiable après le chargement.';
+  foot.appendChild(note);
+  const use = document.createElement('button');
+  use.className = 'primary';
+  use.textContent = 'Utiliser ce modèle';
+  use.addEventListener('click', () => { closePackPreview(); loadPack(pack); });
+  foot.appendChild(use);
+  card.appendChild(head);
+  card.appendChild(desc);
+  card.appendChild(grid);
+  card.appendChild(foot);
+  overlay.appendChild(card);
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) closePackPreview(); });
+  overlay.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePackPreview(); });
+  document.body.appendChild(overlay);
+  packPreviewEl = overlay;
+  requestAnimationFrame(() => scalePreviews(grid));
+  use.focus();
 }
 
 function renderHomeGallery() {
@@ -2753,7 +3568,7 @@ function wipeAllData() {
 
 /* ===== V8 — stockage fiable : IndexedDB + miroir localStorage ===== */
 
-const APP_LS_KEYS = ['diapos-doc-v1', 'diapos-projects-v1', 'diapos-ai-key', 'diapos-welcomed', 'diapos-recovery', 'diapos-clean-exit'];
+const APP_LS_KEYS = ['diapos-doc-v1', 'diapos-projects-v1', 'diapos-ai-key', 'diapos-welcomed', 'diapos-recovery', 'diapos-clean-exit', CUSTOM_THEMES_KEY];
 let projectsCache = [];
 let storageDirty = false;
 let storageWiped = false;
@@ -3350,6 +4165,19 @@ const MENUS = [
     { label: 'Verrouiller', action: lockSelected, disabled: noSelection },
     { label: 'Déverrouiller tout', action: unlockAllElements, disabled: () => !currentSlide().elements.some((el) => el.locked) },
     { sep: true },
+    { label: 'Aligner', disabled: () => selectionElements().length < 2, sub: [
+      { label: 'À gauche', action: () => alignSelection('left') },
+      { label: 'Centrer horizontalement', action: () => alignSelection('hcenter') },
+      { label: 'À droite', action: () => alignSelection('right') },
+      { label: 'En haut', action: () => alignSelection('top') },
+      { label: 'Centrer verticalement', action: () => alignSelection('vcenter') },
+      { label: 'En bas', action: () => alignSelection('bottom') },
+    ] },
+    { label: 'Distribuer', disabled: () => selectionElements().length < 3, sub: [
+      { label: 'Horizontalement', action: () => distributeSelection('h') },
+      { label: 'Verticalement', action: () => distributeSelection('v') },
+    ] },
+    { sep: true },
     { label: 'Copier le style', shortcut: 'Ctrl+Maj+C', action: copyStyle, disabled: noSelection },
     { label: 'Coller le style', shortcut: 'Ctrl+Maj+V', action: pasteStyle, disabled: () => !styleClipboard || noSelection() },
   ] },
@@ -3392,6 +4220,7 @@ const MENUS = [
     { label: 'Ajuster à l’écran', action: resetZoom },
     { sep: true },
     { label: 'Plein écran', action: toggleFullscreen },
+    { label: 'Vérifier la mise en page', action: runLayoutCheck },
     { sep: true },
     { label: 'Panneau des diapositives', check: () => !$('#slides-panel').hidden, action: () => { $('#slides-panel').hidden = !$('#slides-panel').hidden; setTimeout(fitCanvas, 0); } },
     { label: 'Panneau des propriétés', check: () => !$('#props-panel').hidden, action: () => { $('#props-panel').hidden = !$('#props-panel').hidden; setTimeout(fitCanvas, 0); } },
@@ -3644,6 +4473,9 @@ const BG_COLORS = ['#ffffff', '#f6f5f2', '#efe9dd', '#1d1130', '#0c2431', '#1229
 
 function buildRailPanel(tab, panel) {
   if (tab === 'templates') {
+    if (currentSlide() && currentSlide().elements.length === 0) {
+      panel.appendChild(propGroup('Diapositive vide', [htmlRow('<p class="hint">Cette diapositive est vide : choisissez une mise en page ci-dessous pour partir d\'une base bien organisée.</p>')]));
+    }
     panel.appendChild(propGroup('Mise en page', [chipGrid(TEMPLATES.map((template) => ({
       label: template.name,
       onClick: () => applyTemplate(template),
@@ -3678,14 +4510,71 @@ function buildRailPanel(tab, panel) {
     group.appendChild(row);
     panel.appendChild(group);
   } else if (tab === 'backgrounds') {
-    panel.appendChild(propGroup('Thèmes', [chipGrid(THEMES.map((theme) => ({
-      label: theme.name,
-      colors: [theme.bg, theme.accent, theme.accent2],
-      onClick: () => applyTheme(theme),
-    })))]));
+    panel.appendChild(propGroup('Thèmes', [themeChipGrid()]));
+    panel.appendChild(buildCustomThemeCreator());
     panel.appendChild(propGroup('Couleurs unies', [swatchRow(BG_COLORS)]));
     panel.appendChild(propGroup('Dégradés', [gradientGrid()]));
   }
+}
+
+function buildCustomThemeCreator() {
+  const base = activeTheme || THEMES[0];
+  const draft = {
+    name: 'Mon thème',
+    bg: typeof base.bg === 'string' && base.bg.startsWith('#') ? base.bg : '#1d1130',
+    text: base.text,
+    accent: base.accent,
+    accent2: base.accent2,
+    fontTitle: base.fontTitle || 'Georgia',
+    fontBody: base.fontBody || 'Arial',
+    custom: true,
+  };
+  let nameInput = null;
+
+  const preview = () => {
+    applyThemeToSlide(currentSlide(), draft);
+    renderSlide();
+    renderThumbs();
+  };
+
+  const applyDraft = () => {
+    draft.name = (nameInput && nameInput.value.trim()) || 'Mon thème';
+    applyTheme(draft);
+  };
+
+  const saveDraft = () => {
+    const name = (nameInput && nameInput.value.trim()) || 'Mon thème';
+    if (customThemes.some((t) => t.name === name) && !window.confirm('Un thème personnalisé nommé « ' + name + ' » existe déjà. Le remplacer ?')) return;
+    customThemes = customThemes.filter((t) => t.name !== name);
+    customThemes.push({ name, bg: draft.bg, text: draft.text, accent: draft.accent, accent2: draft.accent2, fontTitle: draft.fontTitle, fontBody: draft.fontBody, custom: true });
+    persistCustomThemes();
+    refreshThemeUI();
+    toast('Thème « ' + name + ' » enregistré. Il apparaît maintenant dans la liste des thèmes.');
+  };
+
+  const nameRow = propRow('Nom du thème', document.createElement('input'));
+  nameInput = nameRow.querySelector('input');
+  nameInput.type = 'text';
+  nameInput.value = draft.name;
+  nameInput.maxLength = 40;
+  nameInput.spellcheck = false;
+
+  const group = propGroup('Créer mon thème', [
+    htmlRow('<p class="hint">Composez vos couleurs et vos polices, prévisualisez sur la diapositive courante, puis appliquez-les à toute la présentation ou enregistrez-les comme thème réutilisable.</p>'),
+    colorRow('Fond', draft.bg, (value) => { draft.bg = value; preview(); }, () => commit()),
+    colorRow('Texte', draft.text, (value) => { draft.text = value; preview(); }, () => commit()),
+    colorRow('Accent', draft.accent, (value) => { draft.accent = value; preview(); }, () => commit()),
+    colorRow('Accent 2', draft.accent2, (value) => { draft.accent2 = value; preview(); }, () => commit()),
+    selectRow('Police des titres', draft.fontTitle, FONT_OPTIONS, (value) => { draft.fontTitle = value; preview(); commit(); }),
+    selectRow('Police du texte', draft.fontBody, FONT_OPTIONS, (value) => { draft.fontBody = value; preview(); commit(); }),
+    nameRow,
+  ]);
+
+  group.appendChild(actionRow([
+    ['Appliquer à la présentation', applyDraft],
+    ['Enregistrer ce thème', saveDraft, 'primary'],
+  ]));
+  return group;
 }
 
 function swatchRow(colors) {
@@ -3918,6 +4807,8 @@ function bindEvents() {
   $('#ai-gen-slide').addEventListener('click', () => aiGenerate('slide'));
   $('#ai-gen-deck').addEventListener('click', () => aiGenerate('deck'));
   $('#ai-improve').addEventListener('click', () => aiGenerate('improve'));
+  $('#wiz-plan-btn').addEventListener('click', proposeWizardPlan);
+  $('#wiz-create-btn').addEventListener('click', createWizardDoc);
   $('#help-overlay').addEventListener('click', (event) => {
     if (event.target.id === 'help-overlay') closeHelp();
   });

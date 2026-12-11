@@ -199,6 +199,37 @@
       </div>
       <div class="sep-line"></div>
       <button id="ai-improve" class="wide">✨ Améliorer le texte sélectionné</button>
+      <div class="sep-line"></div>
+      <label class="ai-label">Assistant guidé — créez une présentation complète</label>
+      <div class="wiz-grid">
+        <label class="wiz-field"><span>Sujet *</span>
+          <input id="wiz-subject" type="text" placeholder="Ex. : la pollution des océans">
+        </label>
+        <label class="wiz-field"><span>Public visé</span>
+          <input id="wiz-audience" type="text" placeholder="Ex. : élèves de 3ᵉ">
+        </label>
+        <label class="wiz-field"><span>Objectif</span>
+          <select id="wiz-goal">
+            <option value="informer">Informer</option>
+            <option value="persuader">Persuader</option>
+            <option value="former">Former / expliquer</option>
+            <option value="projet">Présenter un projet</option>
+          </select>
+        </label>
+        <label class="wiz-field"><span>Nombre de diapositives</span>
+          <input id="wiz-count" type="number" min="3" max="12" value="5">
+        </label>
+        <label class="wiz-field"><span>Style visuel</span>
+          <select id="wiz-style"></select>
+        </label>
+      </div>
+      <div class="ai-actions">
+        <button id="wiz-plan-btn" class="primary">Proposer un plan</button>
+      </div>
+      <div id="wiz-plan" hidden></div>
+      <div class="ai-actions" id="wiz-create-row" hidden>
+        <button id="wiz-create-btn" class="primary">Créer la présentation</button>
+      </div>
       <div id="ai-status" hidden></div>
       <div id="ai-key-row">
         <label class="ai-label">Clé API Mistral <span id="ai-key-state"></span></label>

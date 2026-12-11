@@ -2817,6 +2817,14 @@ function scalePreviews(scope) {
     inner.style.left = Math.max(0, (previewEl.clientWidth - SLIDE_W * scale) / 2) + 'px';
     inner.style.top = Math.max(0, (previewEl.clientHeight - SLIDE_H * scale) / 2) + 'px';
   });
+  scope.querySelectorAll('.pack-preview-slide').forEach((previewEl) => {
+    const inner = previewEl.querySelector('.thumb-inner');
+    if (!inner) return;
+    const scale = (previewEl.clientWidth || 300) / SLIDE_W;
+    inner.style.transform = 'scale(' + scale + ')';
+    inner.style.left = Math.max(0, (previewEl.clientWidth - SLIDE_W * scale) / 2) + 'px';
+    inner.style.top = Math.max(0, (previewEl.clientHeight - SLIDE_H * scale) / 2) + 'px';
+  });
   scope.querySelectorAll('.project-thumb').forEach((thumbEl) => {
     const inner = thumbEl.querySelector('.thumb-inner');
     if (!inner) return;
@@ -4304,8 +4312,15 @@ function toggleMenu(index) {
   btn.classList.add('open');
   btn.setAttribute('aria-expanded', 'true');
   menuDropdown = buildDropdown(MENUS[index].items, false);
-  menuDropdown.style.left = btn.getBoundingClientRect().left + 'px';
+  const rect = btn.getBoundingClientRect();
+  menuDropdown.style.left = rect.left + 'px';
+  menuDropdown.style.top = rect.bottom + 'px';
   document.body.appendChild(menuDropdown);
+  const box = menuDropdown.getBoundingClientRect();
+  if (box.bottom > window.innerHeight - 8) {
+    menuDropdown.style.maxHeight = (window.innerHeight - rect.bottom - 12) + 'px';
+    menuDropdown.style.overflowY = 'auto';
+  }
 }
 
 function buildDropdown(items, nested) {

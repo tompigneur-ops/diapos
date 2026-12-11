@@ -4311,7 +4311,7 @@ function toggleMenu(index) {
   if (!btn) return;
   btn.classList.add('open');
   btn.setAttribute('aria-expanded', 'true');
-  menuDropdown = buildDropdown(MENUS[index].items, false);
+  menuDropdown = buildDropdown(MENUS[index].items, false, MENUS[index].label);
   const rect = btn.getBoundingClientRect();
   menuDropdown.style.left = rect.left + 'px';
   menuDropdown.style.top = rect.bottom + 'px';
@@ -4329,6 +4329,17 @@ const MENU_MARGIN = 10;
 function svgIcon(name) {
   return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
 }
+
+const MENU_HEAD_ICONS = {
+  'Fichier': 'folder',
+  'Éditer': 'pencil',
+  'Insérer': 'plus',
+  'Diapositive': 'layout-template',
+  'Affichage': 'eye',
+  'Paramètres': 'help',
+  'Exporter': 'download',
+  'Partager': 'share',
+};
 
 const MENU_ICONS = {
   'Nouvelle présentation': 'plus',
@@ -4396,28 +4407,41 @@ function clampDropdown(menu) {
     menu.style.maxWidth = (window.innerWidth - MENU_MARGIN * 2) + 'px';
     const box = menu.getBoundingClientRect();
     if (!box.width) return;
-    const left = parseFloat(menu.style.left);
-    if (!Number.isNaN(left)) {
-      let next = left;
+    const sl = parseFloat(menu.style.left);
+    const stop = parseFloat(menu.style.top);
+    const offX = Number.isNaN(sl) ? 0 : box.left - sl;
+    const offY = Number.isNaN(stop) ? 0 : box.top - stop;
+    if (!Number.isNaN(sl)) {
+      let next = sl + offX;
       if (box.right > window.innerWidth - MENU_MARGIN) {
         next = window.innerWidth - MENU_MARGIN - box.width;
       }
       if (next < MENU_MARGIN) next = MENU_MARGIN;
-      if (Math.abs(next - left) > 0.5) menu.style.left = next + 'px';
+      if (Math.abs(next - (sl + offX)) > 0.5) menu.style.left = (next - offX) + 'px';
     } else if (box.left < MENU_MARGIN) {
       const right = Math.max(window.innerWidth - box.right, MENU_MARGIN);
       menu.style.right = right + 'px';
     }
-    if (box.top < MENU_MARGIN) menu.style.top = MENU_MARGIN + 'px';
+    if (box.top < MENU_MARGIN) menu.style.top = (MENU_MARGIN - offY) + 'px';
   };
   apply();
   requestAnimationFrame(apply);
 }
 
-function buildDropdown(items, nested) {
+function buildDropdown(items, nested, title) {
   const box = document.createElement('div');
   box.className = 'menu-dropdown' + (nested ? ' nested' : '');
   box.setAttribute('role', 'menu');
+  if (title) {
+    const head = document.createElement('div');
+    head.className = 'menu-head';
+    const headIco = MENU_HEAD_ICONS[title];
+    if (headIco) head.innerHTML = '<span class="head-ico">' + svgIcon(headIco) + '</span>';
+    const headLabel = document.createElement('span');
+    headLabel.textContent = title;
+    head.appendChild(headLabel);
+    box.appendChild(head);
+  }
   items.forEach((item) => {
     if (item.sep) {
       const s = document.createElement('div');
@@ -4465,14 +4489,20 @@ function buildDropdown(items, nested) {
         box.appendChild(sub);
         const sBox = sub.getBoundingClientRect();
         if (sBox.width) {
+          const offX = sBox.left - (parseFloat(sub.style.left) || 0);
+          const offY = sBox.top - (parseFloat(sub.style.top) || 0);
+          let vx = sBox.left;
+          let vy = sBox.top;
           if (sBox.right > window.innerWidth - MENU_MARGIN) {
-            sub.style.left = Math.max(MENU_MARGIN, r.left - sBox.width - 6) + 'px';
+            vx = Math.max(MENU_MARGIN, r.left - sBox.width - 6);
           }
           if (sBox.bottom > window.innerHeight - MENU_MARGIN) {
-            sub.style.top = Math.max(MENU_MARGIN, window.innerHeight - MENU_MARGIN - sBox.height) + 'px';
+            vy = Math.max(MENU_MARGIN, window.innerHeight - MENU_MARGIN - sBox.height);
           }
-          if (parseFloat(sub.style.top) + sBox.height > window.innerHeight) {
-            sub.style.maxHeight = (window.innerHeight - parseFloat(sub.style.top) - MENU_MARGIN) + 'px';
+          sub.style.left = (vx - offX) + 'px';
+          sub.style.top = (vy - offY) + 'px';
+          if (vy + sBox.height > window.innerHeight - MENU_MARGIN) {
+            sub.style.maxHeight = Math.max(160, window.innerHeight - MENU_MARGIN * 2) + 'px';
             sub.style.overflowY = 'auto';
           }
         }
@@ -4553,7 +4583,7 @@ document.addEventListener('keydown', (event) => {
 
 function openAnchorMenu(anchor, items) {
   closeMenu();
-  menuDropdown = buildDropdown(items, false);
+  menuDropdown = buildDropdown(items, false, (anchor.textContent || '').trim().replace(/\s+/g, ' '));
   const rect = anchor.getBoundingClientRect();
   menuDropdown.style.top = rect.bottom + 6 + 'px';
   menuDropdown.style.right = Math.max(window.innerWidth - rect.right, MENU_MARGIN) + 'px';

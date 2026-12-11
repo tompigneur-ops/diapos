@@ -478,7 +478,7 @@ input[type="search"] { padding-left: 30px; background-image: linear-gradient(tra
   border-radius: var(--radius);
   box-shadow: var(--shadow-3);
   padding: 6px;
-  animation: menuIn .14s ease both;
+  animation: menuIn .14s ease backwards;
 }
 @keyframes menuIn { from { opacity: 0; translate: 0 -4px; } }
 
@@ -1044,7 +1044,7 @@ input[type="search"] { padding-left: 30px; background-image: linear-gradient(tra
   border-radius: var(--radius);
   box-shadow: var(--shadow-3);
   padding: 6px;
-  animation: menuIn .12s ease both;
+  animation: menuIn .12s ease backwards;
 }
 #context-menu button {
   display: flex;
@@ -1300,7 +1300,7 @@ input[type="search"] { padding-left: 30px; background-image: linear-gradient(tra
   align-items: center;
   justify-content: center;
   padding: 24px;
-  animation: menuIn .16s ease both;
+  animation: menuIn .16s ease backwards;
 }
 
 .pack-preview-card {
@@ -1876,14 +1876,14 @@ button:active:not(:disabled) { transform: translateY(0.5px) scale(.99); }
   border-radius: 14px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, .97);
-  backdrop-filter: blur(14px);
   box-shadow: var(--shadow-pop);
-  animation: menuIn .18s var(--ease) both;
+  animation: menuIn .18s var(--ease) backwards;
 }
 @keyframes menuIn {
   from { opacity: 0; translate: 0 -6px; }
 }
-.menu-dropdown.nested { animation-duration: .13s; }
+.menu-dropdown.nested { animation: menuFade .13s var(--ease) backwards; }
+@keyframes menuFade { from { opacity: 0; } }
 
 .menu-item {
   border-radius: var(--radius-sm);
@@ -1928,7 +1928,7 @@ button:active:not(:disabled) { transform: translateY(0.5px) scale(.99); }
   background: rgba(255, 255, 255, .97);
   backdrop-filter: blur(14px);
   box-shadow: var(--shadow-pop);
-  animation: menuIn .15s var(--ease) both;
+  animation: menuIn .15s var(--ease) backwards;
 }
 #context-menu button {
   border-radius: var(--radius-sm);
@@ -2157,3 +2157,113 @@ kbd, .kbd {
 @media (max-width: 860px) {
   .top-sep { display: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   V10.1 — MENUS SOMBRES PREMIUM (style Raycast) + renforts
+   ═══════════════════════════════════════════════════════════════ */
+
+.menu-dropdown, #context-menu {
+  background: linear-gradient(180deg, #242331, #1c1b25);
+  border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 2px 6px rgba(9, 8, 18, .22),
+    0 18px 24px rgba(9, 8, 18, .28),
+    0 32px 72px rgba(9, 8, 18, .5);
+  color: #eceaf4;
+}
+
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px 8px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #8e8ba5;
+}
+.menu-head .head-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(139, 92, 246, .32), rgba(91, 87, 214, .22));
+  border: 1px solid rgba(139, 92, 246, .35);
+  color: #c9c2ff;
+}
+.menu-head .head-ico svg.ico { width: 13px; height: 13px; }
+
+.menu-item, #context-menu button {
+  color: #d8d5e6;
+  border-radius: 9px;
+}
+.menu-item:hover, #context-menu button:hover {
+  background: linear-gradient(180deg, #5a55e2, #4642c8);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 2px 10px rgba(70, 64, 190, .45);
+}
+.menu-item .m-ico {
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .05);
+  color: #b7b4ca;
+  margin-right: 2px;
+}
+.menu-item:hover .m-ico {
+  background: rgba(255, 255, 255, .16);
+  border-color: transparent;
+  color: #fff;
+}
+.menu-label { color: inherit; }
+.menu-shortcut {
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .08);
+  color: #8e8ba5;
+}
+.menu-item:hover .menu-shortcut {
+  background: rgba(255, 255, 255, .14);
+  border-color: transparent;
+  color: #e4e1f6;
+}
+.menu-sep, #context-menu .sep { background: rgba(255, 255, 255, .09); }
+.menu-item.danger { color: #ff93a0; }
+.menu-item.danger:hover { background: linear-gradient(180deg, #c93a49, #ab2f3d); color: #fff; }
+.menu-item.danger .m-ico { color: #ff93a0; background: rgba(217, 65, 79, .15); }
+.menu-item.danger:hover .m-ico { background: rgba(255, 255, 255, .18); color: #fff; }
+.menu-check { color: #b9aaff; }
+.menu-arrow { color: #6f6c85; }
+.menu-item:hover .menu-arrow { color: rgba(255, 255, 255, .75); }
+.menu-item:focus-visible { outline: 2px solid #8b7bff; outline-offset: -2px; }
+
+#context-menu .kbd {
+  background: rgba(255, 255, 255, .07);
+  border-color: rgba(255, 255, 255, .08);
+  color: #8e8ba5;
+}
+#context-menu button:hover .kbd { background: rgba(255, 255, 255, .14); border-color: transparent; color: #e4e1f6; }
+#context-menu button.danger { color: #ff93a0; }
+#context-menu button.danger:hover { background: linear-gradient(180deg, #c93a49, #ab2f3d); color: #fff; }
+
+/* Barre de menus : cohérence avec les menus sombres */
+#menubar .menubar-btn.open {
+  background: #242331;
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(9, 8, 18, .3);
+}
+
+/* Rail : onglet actif en pilule dégradée pleine */
+.rail-btn.active {
+  background: linear-gradient(180deg, #6a66e0, #524ecb);
+  color: #fff;
+  box-shadow: 0 3px 12px rgba(70, 64, 190, .4), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.rail-btn.active span { color: rgba(255, 255, 255, .9); }
+.rail-btn.active::before { display: none; }

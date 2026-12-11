@@ -2267,3 +2267,185 @@ kbd, .kbd {
 }
 .rail-btn.active span { color: rgba(255, 255, 255, .9); }
 .rail-btn.active::before { display: none; }
+
+/* ═══════════════════════════════════════════════════════════════
+   V10.2 — ACCUEIL PREMIUM (héro sombre, ambiance, nav raffinée)
+   ═══════════════════════════════════════════════════════════════ */
+
+#home-main {
+  background:
+    radial-gradient(900px 480px at 85% -8%, rgba(91, 87, 214, .08), transparent 62%),
+    radial-gradient(700px 420px at -6% 32%, rgba(139, 92, 246, .06), transparent 60%);
+}
+
+.home-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 44px 46px 46px;
+  margin-bottom: 36px;
+  background:
+    radial-gradient(640px 320px at 88% -30%, rgba(139, 92, 246, .5), transparent 62%),
+    radial-gradient(520px 300px at -12% 118%, rgba(56, 189, 248, .16), transparent 60%),
+    linear-gradient(135deg, #221e3d, #17142a 55%, #1d1534);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .09),
+    0 24px 60px rgba(23, 20, 42, .32);
+}
+
+.hero-glow {
+  position: absolute;
+  right: -60px;
+  top: -80px;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(139, 92, 246, .38), transparent 65%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.hero-slides {
+  position: absolute;
+  right: 46px;
+  top: 50%;
+  width: 210px;
+  height: 160px;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 18px 40px rgba(9, 8, 18, .45);
+}
+
+.hero-slide.s1 {
+  background: linear-gradient(150deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .05));
+  rotate: 7deg;
+  translate: 26px 6px;
+}
+
+.hero-slide.s2 {
+  background: linear-gradient(150deg, rgba(139, 92, 246, .5), rgba(91, 87, 214, .22));
+  rotate: -3deg;
+  translate: -6px 14px;
+}
+
+.hero-slide.s3 {
+  background: linear-gradient(160deg, #ffffff, #eceafd);
+  rotate: 2deg;
+  translate: 8px -8px;
+}
+
+.hero-slide.s3::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  top: 14%;
+  width: 42%;
+  height: 12%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #5b57d6, #8b5cf6);
+}
+
+.hero-slide.s3::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  top: 36%;
+  width: 66%;
+  height: 7%;
+  border-radius: 4px;
+  background: #d9d6f2;
+  box-shadow: 0 14px 0 -2px #e6e4f6, 0 28px 0 -2px #e6e4f6;
+}
+
+.home-hero .home-title {
+  position: relative;
+  color: #fff;
+  font-size: 34px;
+  margin: 0 0 8px;
+}
+
+.home-hero .home-sub {
+  position: relative;
+  color: rgba(255, 255, 255, .74);
+  font-size: 16px;
+  margin: 0 0 22px;
+}
+
+.home-hero .home-cta-row { margin: 0; position: relative; }
+
+.home-hero #home-search {
+  width: min(480px, 100%);
+  padding: 13px 16px 13px 40px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-color: rgba(255, 255, 255, .96);
+  box-shadow: 0 10px 28px rgba(9, 8, 18, .35);
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+.home-hero #home-search:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, .65);
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, .35), 0 10px 28px rgba(9, 8, 18, .35);
+}
+
+#home-nav {
+  background: linear-gradient(180deg, #fbfaff, #f4f3fa);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+}
+
+.brand::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #6a66e0, #8b5cf6);
+  box-shadow: 0 3px 10px rgba(70, 64, 190, .35), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+
+.nav-item.active {
+  background: linear-gradient(180deg, #6a66e0, #524ecb);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 3px 12px rgba(70, 64, 190, .38), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+
+.nav-item.active::before { display: none; }
+
+.nav-item.active .nav-ico { color: #fff; }
+
+.nav-item .nav-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: transparent;
+  transition: background .18s var(--ease);
+}
+
+.nav-item:hover .nav-ico { background: rgba(91, 87, 214, .12); }
+
+#home-nav .brand { font-weight: 800; }
+
+@media (max-width: 980px) {
+  .hero-slides { display: none; }
+  .home-hero { padding: 30px 26px 32px; }
+  .home-hero .home-title { font-size: 26px; }
+}

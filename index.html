@@ -81,18 +81,18 @@
 <!-- ══════════════ ÉDITEUR ══════════════ -->
 <div id="editor-view" hidden>
   <header id="topbar">
-    <button id="btn-back-home" title="Retour à l’accueil">←</button>
+    <button id="btn-back-home" title="Retour à l’accueil" aria-label="Retour à l’accueil">←</button>
     <div class="brand compact">Diapos</div>
-    <input id="doc-title" title="Titre de la présentation" value="Présentation sans titre" spellcheck="false">
-    <span id="save-state" data-state="saved">Enregistré</span>
+    <input id="doc-title" title="Titre de la présentation" aria-label="Titre de la présentation" value="Présentation sans titre" spellcheck="false">
+    <span id="save-state" data-state="saved" aria-live="polite">Enregistré</span>
     <div class="top-actions">
-      <button id="btn-undo" title="Annuler (Ctrl+Z)">↶</button>
-      <button id="btn-redo" title="Rétablir (Ctrl+Y)">↷</button>
-      <button id="btn-help" title="Raccourcis clavier (?)">?</button>
-      <button id="btn-ai" title="Assistant IA">✨ IA</button>
-      <button id="btn-share" title="Partager">Partager</button>
-      <button id="btn-export" title="Exporter">Exporter ▾</button>
-      <button id="btn-present" class="primary" title="Mode présentation (F5)">▶ Présenter</button>
+      <button id="btn-undo" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
+      <button id="btn-redo" title="Rétablir (Ctrl+Y)" aria-label="Rétablir">↷</button>
+      <button id="btn-help" title="Raccourcis clavier (?)" aria-label="Raccourcis clavier">?</button>
+      <button id="btn-ai" title="Assistant IA" aria-label="Assistant IA">✨ IA</button>
+      <button id="btn-share" title="Partager" aria-label="Partager" aria-haspopup="true">Partager</button>
+      <button id="btn-export" title="Exporter" aria-haspopup="true">Exporter ▾</button>
+      <button id="btn-present" class="primary" title="Mode présentation (F5)" aria-label="Mode présentation">▶ Présenter</button>
     </div>
     <input type="file" id="file-import" accept="application/json,.json" hidden>
     <input type="file" id="file-image" accept="image/*" hidden>
@@ -116,9 +116,9 @@
         <div id="slide" spellcheck="false"></div>
       </div>
       <div id="zoom-bar">
-        <button id="zoom-out" title="Zoom arrière (Ctrl+molette)">−</button>
-        <button id="zoom-reset" title="Ajuster à l'écran"><span id="zoom-label">Ajusté</span></button>
-        <button id="zoom-in" title="Zoom avant (Ctrl+molette)">+</button>
+        <button id="zoom-out" title="Zoom arrière (Ctrl+molette)" aria-label="Zoom arrière">−</button>
+        <button id="zoom-reset" title="Ajuster à l'écran" aria-label="Ajuster à l'écran"><span id="zoom-label">Ajusté</span></button>
+        <button id="zoom-in" title="Zoom avant (Ctrl+molette)" aria-label="Zoom avant">+</button>
       </div>
     </section>
 
@@ -134,7 +134,7 @@
   </footer>
 </div>
 
-<div id="present-overlay" hidden>
+<div id="present-overlay" hidden role="dialog" aria-label="Mode présentation">
   <div id="present-stage"></div>
   <div id="present-hint">← &nbsp;→ pour naviguer · Échap pour quitter</div>
   <div id="present-count"></div>
@@ -152,18 +152,18 @@
   <button data-ctx="center-v">Centrer verticalement</button>
 </div>
 
-<div id="projects-overlay" hidden>
+<div id="projects-overlay" hidden role="dialog" aria-label="Versions de la présentation">
   <div id="projects-card">
     <div class="projects-head">
       <h3>Versions</h3>
-      <button id="projects-close" title="Fermer">✕</button>
+      <button id="projects-close" title="Fermer" aria-label="Fermer">✕</button>
     </div>
     <div id="projects-sub" hidden></div>
     <div id="projects-grid"></div>
   </div>
 </div>
 
-<div id="help-overlay" hidden>
+<div id="help-overlay" hidden role="dialog" aria-label="Raccourcis clavier">
   <div id="help-card">
     <h3>Raccourcis clavier</h3>
     <p class="sub">Tout ce qu'il faut savoir pour aller vite.</p>
@@ -184,11 +184,11 @@
   </div>
 </div>
 
-<div id="ai-overlay" hidden>
+<div id="ai-overlay" hidden role="dialog" aria-label="Assistant IA">
   <div id="ai-card">
     <div class="ai-head">
       <h3>✨ Assistant IA</h3>
-      <button id="ai-close" title="Fermer">✕</button>
+      <button id="ai-close" title="Fermer" aria-label="Fermer">✕</button>
     </div>
     <div class="ai-body">
       <label class="ai-label">De quoi voulez-vous parler ?</label>
@@ -212,14 +212,15 @@
   </div>
 </div>
 
-<div id="conflict-banner" hidden>
+<div id="conflict-banner" hidden role="alert">
   <span>Cette présentation a été modifiée dans un autre onglet.</span>
   <button id="conflict-reload" class="primary">Recharger</button>
+  <button id="conflict-keep">Conserver ma version</button>
   <button id="conflict-ignore">Ignorer</button>
 </div>
 
 <div id="print-area" aria-hidden="true"></div>
-<div id="toast" hidden></div>
+<div id="toast" hidden aria-live="polite" role="status"></div>
 
 <script src="app.js"></script>
 </body>

@@ -1248,7 +1248,7 @@ function renderProps() {
       }, () => commit()),
       selectRow('Transition', slide.transition || 'none', TRANSITIONS.map(([value, label]) => [value, label]), (value) => {
         currentSlide().transition = value;
-        saveDoc();
+        commit();
       }),
     ]));
     holder.appendChild(propGroup('Fonds dégradés', [gradientGrid()]));
@@ -1636,6 +1636,8 @@ function actionRow(definitions) {
 function showContextMenu(x, y, id) {
   contextTargetId = id;
   const menu = $('#context-menu');
+  menu.setAttribute('role', 'menu');
+  menu.querySelectorAll('[data-ctx]').forEach((item) => item.setAttribute('role', 'menuitem'));
   menu.hidden = false;
   const width = menu.offsetWidth;
   const height = menu.offsetHeight;
@@ -2230,7 +2232,7 @@ function exportJson() {
   link.href = URL.createObjectURL(blob);
   link.download = (doc.title || 'presentation').replace(/[^\w\-àâäéèêëîïôöùûüç ]+/gi, '') + '.json';
   link.click();
-  URL.revokeObjectURL(link.href);
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
 async function loadSlideImages(slide) {
@@ -2468,7 +2470,7 @@ async function exportPng() {
   link.href = URL.createObjectURL(blob);
   link.download = (doc.title || 'diapositive').replace(/[^\w\-\u00c0-\u017f ]+/gi, '') + '-diapo' + (current + 1) + '.png';
   link.click();
-  URL.revokeObjectURL(link.href);
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   toast('Diapositive export\u00e9e en PNG.');
 }
 
@@ -2756,6 +2758,9 @@ let projectsCache = [];
 let storageDirty = false;
 let storageWiped = false;
 let flushTimer = null;
+let flushInFlight = false;
+let writeSeq = 0;
+let lastLocalWrite = 0;
 let recoveryTimer = null;
 let storageWarnAt = 0;
 let pressureCheckedAt = 0;
@@ -2783,12 +2788,20 @@ function idbGet(key) {
 }
 
 function idbSet(key, value) {
-  return idbOpen().then((db) => new Promise((resolve, reject) => {
+  const attempt = () => idbOpen().then((db) => new Promise((resolve, reject) => {
     const tx = db.transaction('kv', 'readwrite');
     tx.objectStore('kv').put(value, key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  })).catch(() => null);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('idb-set-erreur'));
+    tx.onabort = () => reject(tx.error || new Error('idb-set-avorte'));
+  }));
+  return attempt().catch(() => {
+    idbOpen.promise = null;
+    return attempt().catch(() => {
+      idbOpen.failed = true;
+      return false;
+    });
+  });
 }
 
 function idbDel(key) {
@@ -2845,23 +2858,56 @@ function lightProject(project) {
 function scheduleFlush(delay) {
   if (storageWiped) return;
   storageDirty = true;
+  writeSeq += 1;
   setSaveState('saving');
   clearTimeout(flushTimer);
   flushTimer = setTimeout(() => { flushTimer = null; flushNow(); }, delay || 500);
 }
 
-function flushNow() {
+function warnSaveFailed() {
+  const now = Date.now();
+  if (now - storageWarnAt < 60000) return;
+  storageWarnAt = now;
+  toast('Sauvegarde impossible : vos derni\u00e8res modifications ne sont pas encore enregistr\u00e9es. Exportez une sauvegarde (menu Fichier).', 6000);
+}
+
+async function flushNow() {
   if (storageWiped || !storageDirty || !doc) return false;
-  storageDirty = false;
-  const stamp = Date.now();
-  const okDoc = lsSet('diapos-doc-v1', JSON.stringify({ at: stamp, doc }));
-  const okIndex = lsSet('diapos-projects-v1', JSON.stringify({ at: stamp, index: projectsCache.map(lightProject) }));
-  idbSet('doc', { at: stamp, doc: JSON.parse(JSON.stringify(doc)) });
-  idbSet('projects', { at: stamp, list: JSON.parse(JSON.stringify(projectsCache)) });
-  idbSet('recovery', { at: stamp, doc: JSON.parse(JSON.stringify(doc)) });
-  checkStoragePressure();
-  setSaveState(okDoc && okIndex ? 'saved' : 'error');
-  return okDoc && okIndex;
+  if (flushInFlight) {
+    if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = null; flushNow(); }, 400);
+    return false;
+  }
+  flushInFlight = true;
+  const seq = ++writeSeq;
+  try {
+    const stamp = Date.now();
+    const docCopy = JSON.parse(JSON.stringify(doc));
+    const listCopy = JSON.parse(JSON.stringify(projectsCache));
+    const okDoc = lsSet('diapos-doc-v1', JSON.stringify({ at: stamp, doc: docCopy }));
+    const okIndex = lsSet('diapos-projects-v1', JSON.stringify({ at: stamp, index: projectsCache.map(lightProject) }));
+    lsSet('diapos-recovery', JSON.stringify({ at: stamp, doc: docCopy }));
+    const okIdbDoc = await idbSet('doc', { at: stamp, doc: docCopy });
+    const okIdbProjects = await idbSet('projects', { at: stamp, list: listCopy });
+    const okIdbRecovery = await idbSet('recovery', { at: stamp, doc: docCopy });
+    checkStoragePressure();
+    const ok = okDoc && okIndex && okIdbDoc && okIdbProjects;
+    if (ok) {
+      if (seq === writeSeq) {
+        storageDirty = false;
+        setSaveState('saved');
+      }
+      lastLocalWrite = stamp;
+      notifyTabs('flushed', stamp, listCopy);
+    } else {
+      storageDirty = true;
+      setSaveState('error');
+      warnSaveFailed();
+      if (!flushTimer) scheduleFlush(2000);
+    }
+    return ok;
+  } finally {
+    flushInFlight = false;
+  }
 }
 
 function scheduleRecovery() {
@@ -2880,7 +2926,7 @@ function exportBackup() {
   link.href = URL.createObjectURL(blob);
   link.download = 'diapos-sauvegarde-' + new Date().toISOString().slice(0, 10) + '.json';
   link.click();
-  URL.revokeObjectURL(link.href);
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   toast('Sauvegarde complète exportée.');
 }
 
@@ -2924,12 +2970,15 @@ function normalizeProject(project) {
 async function loadStorage() {
   projectsCache = [];
   doc = null;
-  let lsHasData = false;
-  APP_LS_KEYS.forEach((key) => { try { if (localStorage.getItem(key) !== null) lsHasData = true; } catch (err) {} });
   const idbDoc = await idbGet('doc');
   const idbProjects = await idbGet('projects');
-  if (!lsHasData && !idbProjects && !idbDoc) return;
-  if (!lsHasData && (idbProjects || idbDoc)) { idbWipe(); return; }
+  if (!idbProjects && !idbDoc) {
+    const lsDocFallback = parseDocPayload((() => { try { return localStorage.getItem('diapos-doc-v1'); } catch (err) { return null; } })());
+    const lsProjectsFallback = parseProjectsPayload((() => { try { return localStorage.getItem('diapos-projects-v1'); } catch (err) { return null; } })());
+    if (lsDocFallback && lsDocFallback.doc && Array.isArray(lsDocFallback.doc.slides) && lsDocFallback.doc.slides.length) doc = lsDocFallback.doc;
+    if (lsProjectsFallback && Array.isArray(lsProjectsFallback.list)) projectsCache = lsProjectsFallback.list.map(normalizeProject).filter(Boolean);
+    return;
+  }
   const lsDoc = parseDocPayload((() => { try { return localStorage.getItem('diapos-doc-v1'); } catch (err) { return null; } })());
   const lsProjects = parseProjectsPayload((() => { try { return localStorage.getItem('diapos-projects-v1'); } catch (err) { return null; } })());
   const bestDoc = (!lsDoc || (idbDoc && idbDoc.doc && idbDoc.at > lsDoc.at)) ? idbDoc : lsDoc;
@@ -2938,7 +2987,8 @@ async function loadStorage() {
   if (bestProjects && Array.isArray(bestProjects.list)) projectsCache = bestProjects.list.map(normalizeProject).filter(Boolean);
   let recovery = null;
   try { const raw = localStorage.getItem('diapos-recovery'); if (raw) recovery = JSON.parse(raw); } catch (err) {}
-  if (!recovery) recovery = await idbGet('recovery');
+  const idbRecovery = await idbGet('recovery');
+  if (!recovery || (idbRecovery && (idbRecovery.at || 0) > (recovery.at || 0))) recovery = idbRecovery;
   try { localStorage.removeItem('diapos-recovery'); } catch (err) {}
   idbDel('recovery');
   if (recovery && recovery.doc && doc && recovery.at > bestDoc.at + 500) {
@@ -2965,18 +3015,18 @@ function saveProjects(list) {
   scheduleFlush(500);
 }
 
-function persistProject(force) {
+function persistProject(force, touch) {
   if (!doc) return;
   if (!doc.projectId) doc.projectId = uid();
   const list = loadProjects();
   const now = Date.now();
   let project = list.find((x) => x.id === doc.projectId);
   if (!project) {
-    project = { id: doc.projectId, created: now, favorite: false, folder: '', versions: [] };
+    project = { id: doc.projectId, created: now, updated: now, favorite: false, folder: '', versions: [] };
     list.push(project);
   }
   project.title = doc.title || 'Sans titre';
-  project.updated = now;
+  if (touch !== false) project.updated = now;
   project.slides = doc.slides.length;
   project.doc = doc;
   project.versions = project.versions || [];
@@ -3333,7 +3383,7 @@ const MENUS = [
     { label: 'Lancer depuis le début', shortcut: 'F5', action: presentFromStart },
     { label: 'Lancer de la diapositive courante', action: present },
     { sep: true },
-    { label: 'Transition…', sub: TRANSITIONS.map(([value, label]) => ({ label: label, action: () => { currentSlide().transition = value; saveDoc(); } })) },
+    { label: 'Transition…', sub: TRANSITIONS.map(([value, label]) => ({ label: label, action: () => { currentSlide().transition = value; commit(); } })) },
   ] },
   { label: 'Affichage', items: [
     { label: 'Zoom avant', shortcut: 'Ctrl + molette', action: () => setZoom(0.1) },
@@ -3364,11 +3414,14 @@ let menuDropdown = null;
 function buildMenubar() {
   const bar = $('#menubar');
   if (!bar) return;
+  bar.setAttribute('role', 'menubar');
   MENUS.forEach((menu, index) => {
     const btn = document.createElement('button');
     btn.className = 'menubar-btn';
     btn.textContent = menu.label;
     btn.dataset.index = String(index);
+    btn.setAttribute('aria-haspopup', 'true');
+    btn.setAttribute('aria-expanded', 'false');
     btn.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -3377,9 +3430,40 @@ function buildMenubar() {
     btn.addEventListener('pointerenter', () => {
       if (menuHoverArmed && openMenuIndex !== null && openMenuIndex !== index) toggleMenu(index);
     });
+    btn.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        menuOpenedFromKeyboard = true;
+        toggleMenu(index);
+        focusMenuRow(0);
+      } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        const buttons = Array.from(document.querySelectorAll('#menubar .menubar-btn'));
+        const at = buttons.indexOf(btn);
+        const next = buttons[(at + (event.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
+        if (openMenuIndex === index) {
+          menuOpenedFromKeyboard = true;
+          toggleMenu(buttons.indexOf(next));
+          focusMenuRow(0);
+        } else next.focus();
+      }
+    });
     bar.appendChild(btn);
   });
 }
+
+function menuRows() {
+  if (!menuDropdown) return [];
+  return Array.from(menuDropdown.querySelectorAll('.menu-item')).filter((row) => !row.disabled);
+}
+
+function focusMenuRow(index) {
+  const rows = menuRows();
+  if (!rows.length) return;
+  (rows[clamp(index, 0, rows.length - 1)] || rows[0]).focus();
+}
+
+let menuOpenedFromKeyboard = false;
 
 function toggleMenu(index) {
   menuHoverArmed = false;
@@ -3389,6 +3473,7 @@ function toggleMenu(index) {
   const btn = document.querySelectorAll('#menubar .menubar-btn')[index];
   if (!btn) return;
   btn.classList.add('open');
+  btn.setAttribute('aria-expanded', 'true');
   menuDropdown = buildDropdown(MENUS[index].items, false);
   menuDropdown.style.left = btn.getBoundingClientRect().left + 'px';
   document.body.appendChild(menuDropdown);
@@ -3397,10 +3482,12 @@ function toggleMenu(index) {
 function buildDropdown(items, nested) {
   const box = document.createElement('div');
   box.className = 'menu-dropdown' + (nested ? ' nested' : '');
+  box.setAttribute('role', 'menu');
   items.forEach((item) => {
     if (item.sep) {
       const s = document.createElement('div');
       s.className = 'menu-sep';
+      s.setAttribute('role', 'separator');
       box.appendChild(s);
       return;
     }
@@ -3408,6 +3495,10 @@ function buildDropdown(items, nested) {
     row.className = 'menu-item' + (item.danger ? ' danger' : '');
     const disabled = item.disabled && item.disabled();
     if (disabled) row.classList.add('disabled');
+    row.disabled = !!disabled;
+    row.setAttribute('role', 'menuitem');
+    if (disabled) row.setAttribute('aria-disabled', 'true');
+    if (item.sub) row.setAttribute('aria-haspopup', 'true');
     const label = document.createElement('span');
     label.className = 'menu-label';
     label.textContent = item.label;
@@ -3423,13 +3514,23 @@ function buildDropdown(items, nested) {
       arrow.className = 'menu-arrow';
       arrow.textContent = '›';
       row.appendChild(arrow);
-      row.addEventListener('pointerenter', () => {
+      const openSub = () => {
         box.querySelectorAll('.menu-dropdown.nested').forEach((n) => n.remove());
         const sub = buildDropdown(item.sub, true);
         const r = row.getBoundingClientRect();
         sub.style.left = Math.max(r.right - 6, 60) + 'px';
         sub.style.top = r.top + 'px';
         box.appendChild(sub);
+        return sub;
+      };
+      row.addEventListener('pointerenter', openSub);
+      row.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight' || event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          const sub = openSub();
+          const first = sub.querySelector('.menu-item:not(:disabled)');
+          if (first) first.focus();
+        }
       });
     } else if (item.shortcut) {
       const k = document.createElement('span');
@@ -3451,8 +3552,46 @@ function buildDropdown(items, nested) {
 function closeMenu() {
   openMenuIndex = null;
   if (menuDropdown) { menuDropdown.remove(); menuDropdown = null; }
-  document.querySelectorAll('#menubar .menubar-btn.open').forEach((btn) => btn.classList.remove('open'));
+  document.querySelectorAll('#menubar .menubar-btn.open').forEach((btn) => {
+    btn.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
+  });
 }
+
+document.addEventListener('keydown', (event) => {
+  if (!menuDropdown) return;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const rows = menuRows();
+    if (!rows.length) return;
+    const at = rows.indexOf(document.activeElement);
+    const next = event.key === 'ArrowDown' ? (at + 1) % rows.length : (at <= 0 ? rows.length - 1 : at - 1);
+    rows[next].focus();
+  } else if (event.key === 'Home') {
+    event.preventDefault();
+    focusMenuRow(0);
+  } else if (event.key === 'End') {
+    event.preventDefault();
+    focusMenuRow(menuRows().length - 1);
+  } else if (event.key === 'Tab') {
+    closeMenu();
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    const wasKeyboard = menuOpenedFromKeyboard;
+    const anchorId = menuDropdown.dataset.anchor;
+    const menuIndex = openMenuIndex;
+    closeMenu();
+    menuOpenedFromKeyboard = false;
+    if (!wasKeyboard) return;
+    const anchor = anchorId ? document.getElementById(anchorId) : null;
+    if (anchor) anchor.focus();
+    else {
+      const buttons = document.querySelectorAll('#menubar .menubar-btn');
+      const btn = menuIndex !== null ? buttons[menuIndex] : null;
+      if (btn) btn.focus();
+    }
+  }
+});
 
 /* ===== V9 — rail latéral, menus ancrés, état de sauvegarde ===== */
 
@@ -3463,6 +3602,7 @@ function openAnchorMenu(anchor, items) {
   menuDropdown.style.top = rect.bottom + 6 + 'px';
   menuDropdown.style.right = Math.max(window.innerWidth - rect.right, 8) + 'px';
   document.body.appendChild(menuDropdown);
+  menuDropdown.dataset.anchor = anchor.id || '';
 }
 
 let activeRailTab = null;
@@ -3580,6 +3720,30 @@ function copyDocText() {
   } else toast('Copie impossible dans ce navigateur.');
 }
 
+async function shareDoc() {
+  if (navigator.share && navigator.canShare) {
+    try {
+      const payload = JSON.stringify({ app: 'diapos', version: 1, doc }, null, 2);
+      const file = new File([payload], (doc.title || 'presentation').replace(/[^\w\-\u00c0-\u017f ]+/gi, '') + '.json', { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: doc.title || 'Présentation Diapos' });
+        return;
+      }
+      if (navigator.canShare({ title: doc.title || 'Présentation Diapos', text: doc.title || 'Présentation Diapos' })) {
+        await navigator.share({ title: doc.title || 'Présentation Diapos', text: 'Ma présentation « ' + (doc.title || 'Sans titre') + ' » créée avec Diapos.' });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  openAnchorMenu($('#btn-share'), [
+    { label: 'Copier le texte de la présentation', action: copyDocText },
+    { label: 'Fichier .json (à transmettre)…', action: exportJson },
+    { label: 'PDF / Impression…', action: printDoc },
+  ]);
+}
+
 function setSaveState(state) {
   const chip = $('#save-state');
   if (!chip) return;
@@ -3593,11 +3757,62 @@ function checkStorageHealth() {
   }
 }
 
-window.addEventListener('storage', (event) => {
-  if (!event.key || !APP_LS_KEYS.includes(event.key)) return;
+function notifyTabs(type, at, projects) {
+  try {
+    if (!notifyTabs.channel) notifyTabs.channel = new BroadcastChannel('diapos-sync');
+    notifyTabs.channel.postMessage({ type, at, projects });
+  } catch (err) {}
+}
+
+function mergeRemoteProjects(remoteList) {
+  if (!Array.isArray(remoteList)) return false;
+  const map = new Map(loadProjects().map((p) => [p.id, p]));
+  let changed = false;
+  for (const raw of remoteList) {
+    const norm = normalizeProject(raw);
+    if (!norm || !norm.id) continue;
+    const local = map.get(norm.id);
+    if (!local) { map.set(norm.id, norm); changed = true; }
+    else if ((norm.updated || 0) > (local.updated || 0) && JSON.stringify(norm) !== JSON.stringify(local)) {
+      map.set(norm.id, norm);
+      changed = true;
+    }
+  }
+  if (changed) {
+    projectsCache = Array.from(map.values());
+    scheduleFlush(300);
+    if (document.body.dataset.view === 'home') refreshHome();
+  }
+  return changed;
+}
+
+function handleRemoteDocChange(event) {
+  if (!event.newValue) return false;
+  const remote = parseDocPayload(event.newValue);
+  if (!remote || !remote.doc || !Array.isArray(remote.doc.slides) || !remote.doc.slides.length) return false;
+  if (!doc || !doc.projectId || remote.doc.projectId !== doc.projectId) return false;
+  if ((remote.at || 0) <= lastLocalWrite + 50) return false;
+  if (JSON.stringify(remote.doc) === JSON.stringify(doc)) return false;
   const banner = $('#conflict-banner');
   if (banner) banner.hidden = false;
+  return true;
+}
+
+window.addEventListener('storage', (event) => {
+  if (!event.key) return;
+  if (event.key === 'diapos-doc-v1') { handleRemoteDocChange(event); return; }
 });
+
+try {
+  const syncChannel = new BroadcastChannel('diapos-sync');
+  syncChannel.onmessage = (event) => {
+    if (!event.data || event.data.type !== 'flushed') return;
+    if ((event.data.at || 0) <= lastLocalWrite) return;
+    if (Array.isArray(event.data.projects)) mergeRemoteProjects(event.data.projects);
+    const rawDoc = (() => { try { return localStorage.getItem('diapos-doc-v1'); } catch (err) { return null; } })();
+    if (rawDoc) handleRemoteDocChange({ newValue: rawDoc });
+  };
+} catch (err) {}
 
 let lastErrorToast = 0;
 function reportError(message) {
@@ -3646,6 +3861,12 @@ function bindEvents() {
   $('#home-trash-empty').addEventListener('click', emptyTrash);
   $('#props-close').addEventListener('click', () => { $('#props-panel').hidden = true; setTimeout(fitCanvas, 0); });
   $('#conflict-reload').addEventListener('click', () => location.reload());
+  $('#conflict-keep').addEventListener('click', () => {
+    $('#conflict-banner').hidden = true;
+    lastLocalWrite = Date.now();
+    scheduleFlush(0);
+    toast('Votre version a été conservée et enregistrée.');
+  });
   $('#conflict-ignore').addEventListener('click', () => { $('#conflict-banner').hidden = true; });
 
   $('#context-menu').addEventListener('click', (event) => {
@@ -3750,11 +3971,7 @@ function bindEvents() {
   });
   $('#btn-share').addEventListener('click', (event) => {
     event.stopPropagation();
-    openAnchorMenu(event.currentTarget, [
-      { label: 'Copier le texte de la présentation', action: copyDocText },
-      { label: 'Fichier .json (à transmettre)…', action: exportJson },
-      { label: 'PDF / Impression…', action: printDoc },
-    ]);
+    shareDoc();
   });
 
   $('#file-image').addEventListener('change', onImageFile);
@@ -3786,12 +4003,16 @@ async function init() {
   historyIndex = 0;
   bindEvents();
   renderAll();
-  persistProject();
+  persistProject(false, false);
   goHome('acc');
   checkStorageHealth();
 }
 
 window.addEventListener('beforeunload', () => {
+  try { lsSet('diapos-clean-exit', '1'); } catch (err) {}
+  flushNow();
+});
+window.addEventListener('pagehide', () => {
   flushNow();
 });
 document.addEventListener('visibilitychange', () => {

@@ -8,20 +8,55 @@
 </head>
 <body data-view="home">
 
+<body data-view="home">
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-layout-template" viewBox="0 0 24 24"><rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+    <symbol id="i-star-filled" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/></symbol>
+    <symbol id="i-shapes" viewBox="0 0 24 24"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
+    <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
+  </defs>
+</svg>
+
 <!-- ══════════════ ACCUEIL ══════════════ -->
 <div id="home-view">
   <aside id="home-nav">
     <div class="brand">Diapos<span>studio</span></div>
     <nav class="home-menu">
-      <button class="nav-item active" data-home="acc"><span class="nav-ico">⌂</span>Accueil</button>
-      <button class="nav-item" data-home="proj"><span class="nav-ico">▦</span>Mes présentations</button>
-      <button class="nav-item" data-home="tpl"><span class="nav-ico">◈</span>Modèles</button>
-      <button class="nav-item" data-home="fav"><span class="nav-ico">★</span>Favoris</button>
-      <button class="nav-item" data-home="trash"><span class="nav-ico">⌫</span>Corbeille</button>
+      <button class="nav-item active" data-home="acc"><span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="#i-home"></use></svg></span>Accueil</button>
+      <button class="nav-item" data-home="proj"><span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="#i-folder"></use></svg></span>Mes présentations</button>
+      <button class="nav-item" data-home="tpl"><span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="#i-layout-template"></use></svg></span>Modèles</button>
+      <button class="nav-item" data-home="fav"><span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg></span>Favoris</button>
+      <button class="nav-item" data-home="trash"><span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="#i-trash"></use></svg></span>Corbeille</button>
     </nav>
     <div class="home-nav-foot">
-      <button id="home-new" class="primary wide">+ Créer une présentation</button>
-      <button id="home-ai" class="wide ghost">✨ Créer avec l’IA</button>
+      <button id="home-new" class="primary wide"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>Créer une présentation</button>
+      <button id="home-ai" class="wide ghost"><svg class="ico" aria-hidden="true"><use href="#i-sparkles"></use></svg>Créer avec l’IA</button>
     </div>
   </aside>
 
@@ -81,18 +116,18 @@
 <!-- ══════════════ ÉDITEUR ══════════════ -->
 <div id="editor-view" hidden>
   <header id="topbar">
-    <button id="btn-back-home" title="Retour à l’accueil" aria-label="Retour à l’accueil">←</button>
+    <button id="btn-back-home" title="Retour à l’accueil" aria-label="Retour à l’accueil"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
     <div class="brand compact">Diapos</div>
     <input id="doc-title" title="Titre de la présentation" aria-label="Titre de la présentation" value="Présentation sans titre" spellcheck="false">
     <span id="save-state" data-state="saved" aria-live="polite">Enregistré</span>
     <div class="top-actions">
-      <button id="btn-undo" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
-      <button id="btn-redo" title="Rétablir (Ctrl+Y)" aria-label="Rétablir">↷</button>
-      <button id="btn-help" title="Raccourcis clavier (?)" aria-label="Raccourcis clavier">?</button>
-      <button id="btn-ai" title="Assistant IA" aria-label="Assistant IA">✨ IA</button>
-      <button id="btn-share" title="Partager" aria-label="Partager" aria-haspopup="true">Partager</button>
-      <button id="btn-export" title="Exporter" aria-haspopup="true">Exporter ▾</button>
-      <button id="btn-present" class="primary" title="Mode présentation (F5)" aria-label="Mode présentation">▶ Présenter</button>
+      <button id="btn-undo" title="Annuler (Ctrl+Z)" aria-label="Annuler"><svg class="ico" aria-hidden="true"><use href="#i-undo"></use></svg></button>
+      <button id="btn-redo" title="Rétablir (Ctrl+Y)" aria-label="Rétablir"><svg class="ico" aria-hidden="true"><use href="#i-redo"></use></svg></button>
+      <button id="btn-help" title="Raccourcis clavier (?)" aria-label="Raccourcis clavier"><svg class="ico" aria-hidden="true"><use href="#i-help"></use></svg></button>
+      <button id="btn-ai" title="Assistant IA" aria-label="Assistant IA"><svg class="ico" aria-hidden="true"><use href="#i-sparkles"></use></svg>IA</button>
+      <button id="btn-share" title="Partager" aria-label="Partager" aria-haspopup="true"><svg class="ico" aria-hidden="true"><use href="#i-share"></use></svg>Partager</button>
+      <button id="btn-export" title="Exporter" aria-haspopup="true"><svg class="ico" aria-hidden="true"><use href="#i-download"></use></svg>Exporter<span class="chev-wrap"><svg class="ico" aria-hidden="true"><use href="#i-chevron-down"></use></svg></span></button>
+      <button id="btn-present" class="primary" title="Mode présentation (F5)" aria-label="Mode présentation"><svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg>Présenter</button>
     </div>
     <input type="file" id="file-import" accept="application/json,.json" hidden>
     <input type="file" id="file-image" accept="image/*" hidden>
@@ -102,11 +137,11 @@
 
   <main id="editor-main">
     <aside id="rail">
-      <button class="rail-btn" data-rail="templates" title="Modèles"><span>◈</span>Modèles</button>
-      <button class="rail-btn" data-rail="text" title="Texte"><span>T</span>Texte</button>
-      <button class="rail-btn" data-rail="elements" title="Éléments"><span>◆</span>Éléments</button>
-      <button class="rail-btn" data-rail="images" title="Images"><span>▣</span>Images</button>
-      <button class="rail-btn" data-rail="backgrounds" title="Arrière-plans"><span>▤</span>Fonds</button>
+      <button class="rail-btn" data-rail="templates" title="Modèles"><span><svg class="ico" aria-hidden="true"><use href="#i-layout-template"></use></svg></span>Modèles</button>
+      <button class="rail-btn" data-rail="text" title="Texte"><span><svg class="ico" aria-hidden="true"><use href="#i-type"></use></svg></span>Texte</button>
+      <button class="rail-btn" data-rail="elements" title="Éléments"><span><svg class="ico" aria-hidden="true"><use href="#i-shapes"></use></svg></span>Éléments</button>
+      <button class="rail-btn" data-rail="images" title="Images"><span><svg class="ico" aria-hidden="true"><use href="#i-image"></use></svg></span>Images</button>
+      <button class="rail-btn" data-rail="backgrounds" title="Arrière-plans"><span><svg class="ico" aria-hidden="true"><use href="#i-palette"></use></svg></span>Fonds</button>
     </aside>
 
     <aside id="side-panel" hidden></aside>
@@ -116,21 +151,21 @@
         <div id="slide" spellcheck="false"></div>
       </div>
       <div id="zoom-bar">
-        <button id="zoom-out" title="Zoom arrière (Ctrl+molette)" aria-label="Zoom arrière">−</button>
+        <button id="zoom-out" title="Zoom arrière (Ctrl+molette)" aria-label="Zoom arrière"><svg class="ico" aria-hidden="true"><use href="#i-zoom-out"></use></svg></button>
         <button id="zoom-reset" title="Ajuster à l'écran" aria-label="Ajuster à l'écran"><span id="zoom-label">Ajusté</span></button>
-        <button id="zoom-in" title="Zoom avant (Ctrl+molette)" aria-label="Zoom avant">+</button>
+        <button id="zoom-in" title="Zoom avant (Ctrl+molette)" aria-label="Zoom avant"><svg class="ico" aria-hidden="true"><use href="#i-zoom-in"></use></svg></button>
       </div>
     </section>
 
     <aside id="props-panel">
-      <div class="panel-head">Propriétés<button id="props-close" class="only-compact" title="Fermer">✕</button></div>
+      <div class="panel-head">Propriétés<button id="props-close" class="only-compact" title="Fermer" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
       <div id="props"></div>
     </aside>
   </main>
 
   <footer id="slides-panel">
     <div id="thumbs"></div>
-    <button id="btn-add-slide">+ Diapositive</button>
+    <button id="btn-add-slide"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>Diapositive</button>
   </footer>
 </div>
 
@@ -156,7 +191,7 @@
   <div id="projects-card">
     <div class="projects-head">
       <h3>Versions</h3>
-      <button id="projects-close" title="Fermer" aria-label="Fermer">✕</button>
+      <button id="projects-close" title="Fermer" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg></button>
     </div>
     <div id="projects-sub" hidden></div>
     <div id="projects-grid"></div>
@@ -187,8 +222,8 @@
 <div id="ai-overlay" hidden role="dialog" aria-label="Assistant IA">
   <div id="ai-card">
     <div class="ai-head">
-      <h3>✨ Assistant IA</h3>
-      <button id="ai-close" title="Fermer" aria-label="Fermer">✕</button>
+      <h3><svg class="ico" aria-hidden="true"><use href="#i-sparkles"></use></svg> Assistant IA</h3>
+      <button id="ai-close" title="Fermer" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg></button>
     </div>
     <div class="ai-body">
       <label class="ai-label">De quoi voulez-vous parler ?</label>
@@ -198,7 +233,7 @@
         <button id="ai-gen-deck">Présentation complète</button>
       </div>
       <div class="sep-line"></div>
-      <button id="ai-improve" class="wide">✨ Améliorer le texte sélectionné</button>
+      <button id="ai-improve" class="wide"><svg class="ico" aria-hidden="true"><use href="#i-sparkles"></use></svg>Améliorer le texte sélectionné</button>
       <div class="sep-line"></div>
       <label class="ai-label">Assistant guidé — créez une présentation complète</label>
       <div class="wiz-grid">

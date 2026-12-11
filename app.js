@@ -1166,7 +1166,7 @@ function renderThumbs() {
     const bar = document.createElement('div');
     bar.className = 'thumb-bar';
     const dup = document.createElement('button');
-    dup.textContent = '⧉';
+    dup.innerHTML = svgIcon('copy');
     dup.title = 'Dupliquer';
     dup.addEventListener('pointerdown', (event) => event.stopPropagation());
     dup.addEventListener('click', (event) => {
@@ -1174,7 +1174,7 @@ function renderThumbs() {
       duplicateSlide(index);
     });
     const del = document.createElement('button');
-    del.textContent = '×';
+    del.innerHTML = svgIcon('x');
     del.title = 'Supprimer';
     del.addEventListener('pointerdown', (event) => event.stopPropagation());
     del.addEventListener('click', (event) => {
@@ -2038,7 +2038,7 @@ function chipGrid(definitions) {
     if (onDelete) {
       const del = document.createElement('span');
       del.className = 'chip-del';
-      del.textContent = '×';
+      del.innerHTML = svgIcon('x');
       del.title = 'Supprimer ce thème';
       del.setAttribute('role', 'button');
       del.setAttribute('aria-label', 'Supprimer le thème ' + label);
@@ -2218,8 +2218,8 @@ function showContextMenu(x, y, id) {
   menu.hidden = false;
   const width = menu.offsetWidth;
   const height = menu.offsetHeight;
-  menu.style.left = Math.min(x, window.innerWidth - width - 8) + 'px';
-  menu.style.top = Math.min(y, window.innerHeight - height - 8) + 'px';
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + 'px';
 }
 
 function hideContextMenu() {
@@ -2503,7 +2503,7 @@ function renderWizardPlan() {
     title.spellcheck = false;
     title.addEventListener('input', () => { step.title = title.value; });
     const remove = document.createElement('button');
-    remove.textContent = '×';
+    remove.innerHTML = svgIcon('x');
     remove.title = 'Retirer cette diapositive du plan';
     remove.setAttribute('aria-label', 'Retirer la diapositive ' + (index + 1));
     remove.addEventListener('click', () => {
@@ -4118,7 +4118,7 @@ function projectCard(project) {
   const star = document.createElement('button');
   star.className = 'icon-btn' + (project.favorite ? ' active' : '');
   star.title = 'Favori';
-  star.textContent = project.favorite ? '★' : '☆';
+  star.innerHTML = svgIcon(project.favorite ? 'star-filled' : 'star');
   star.addEventListener('click', (e) => { e.stopPropagation(); toggleFavoriteProject(project.id); });
   actions.appendChild(star);
   [['Renommer', () => { if (project.id === (doc && doc.projectId)) renameProjectPrompt(); else { const name = window.prompt('Nouveau nom :', project.title || ''); if (name !== null && name.trim()) { const list = loadProjects(); const p = list.find((x) => x.id === project.id); if (p) { p.title = name.trim(); saveProjects(list); renderProjects(); } } } }],
@@ -4316,11 +4316,42 @@ function toggleMenu(index) {
   menuDropdown.style.left = rect.left + 'px';
   menuDropdown.style.top = rect.bottom + 'px';
   document.body.appendChild(menuDropdown);
+  clampDropdown(menuDropdown);
   const box = menuDropdown.getBoundingClientRect();
-  if (box.bottom > window.innerHeight - 8) {
+  if (box.bottom > window.innerHeight - 10) {
     menuDropdown.style.maxHeight = (window.innerHeight - rect.bottom - 12) + 'px';
     menuDropdown.style.overflowY = 'auto';
   }
+}
+
+const MENU_MARGIN = 10;
+
+function svgIcon(name) {
+  return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
+}
+
+function clampDropdown(menu) {
+  const apply = () => {
+    menu.style.width = 'max-content';
+    menu.style.maxWidth = (window.innerWidth - MENU_MARGIN * 2) + 'px';
+    const box = menu.getBoundingClientRect();
+    if (!box.width) return;
+    const left = parseFloat(menu.style.left);
+    if (!Number.isNaN(left)) {
+      let next = left;
+      if (box.right > window.innerWidth - MENU_MARGIN) {
+        next = window.innerWidth - MENU_MARGIN - box.width;
+      }
+      if (next < MENU_MARGIN) next = MENU_MARGIN;
+      if (Math.abs(next - left) > 0.5) menu.style.left = next + 'px';
+    } else if (box.left < MENU_MARGIN) {
+      const right = Math.max(window.innerWidth - box.right, MENU_MARGIN);
+      menu.style.right = right + 'px';
+    }
+    if (box.top < MENU_MARGIN) menu.style.top = MENU_MARGIN + 'px';
+  };
+  apply();
+  requestAnimationFrame(apply);
 }
 
 function buildDropdown(items, nested) {
@@ -4350,13 +4381,13 @@ function buildDropdown(items, nested) {
     if (item.check) {
       const c = document.createElement('span');
       c.className = 'menu-check';
-      c.textContent = item.check() ? '✓' : '';
+      c.innerHTML = item.check() ? svgIcon('check') : '';
       row.appendChild(c);
     }
     if (item.sub) {
       const arrow = document.createElement('span');
       arrow.className = 'menu-arrow';
-      arrow.textContent = '›';
+      arrow.innerHTML = svgIcon('chevron-right');
       row.appendChild(arrow);
       const openSub = () => {
         box.querySelectorAll('.menu-dropdown.nested').forEach((n) => n.remove());
@@ -4365,6 +4396,20 @@ function buildDropdown(items, nested) {
         sub.style.left = Math.max(r.right - 6, 60) + 'px';
         sub.style.top = r.top + 'px';
         box.appendChild(sub);
+        const sBox = sub.getBoundingClientRect();
+        if (sBox.width) {
+          if (sBox.right > window.innerWidth - MENU_MARGIN) {
+            sub.style.left = Math.max(MENU_MARGIN, r.left - sBox.width - 6) + 'px';
+          }
+          if (sBox.bottom > window.innerHeight - MENU_MARGIN) {
+            sub.style.top = Math.max(MENU_MARGIN, window.innerHeight - MENU_MARGIN - sBox.height) + 'px';
+          }
+          if (parseFloat(sub.style.top) + sBox.height > window.innerHeight) {
+            sub.style.maxHeight = (window.innerHeight - parseFloat(sub.style.top) - MENU_MARGIN) + 'px';
+            sub.style.overflowY = 'auto';
+          }
+        }
+        clampDropdown(sub);
         return sub;
       };
       row.addEventListener('pointerenter', openSub);
@@ -4444,8 +4489,14 @@ function openAnchorMenu(anchor, items) {
   menuDropdown = buildDropdown(items, false);
   const rect = anchor.getBoundingClientRect();
   menuDropdown.style.top = rect.bottom + 6 + 'px';
-  menuDropdown.style.right = Math.max(window.innerWidth - rect.right, 8) + 'px';
+  menuDropdown.style.right = Math.max(window.innerWidth - rect.right, MENU_MARGIN) + 'px';
   document.body.appendChild(menuDropdown);
+  clampDropdown(menuDropdown);
+  const box = menuDropdown.getBoundingClientRect();
+  if (box.bottom > window.innerHeight - MENU_MARGIN) {
+    menuDropdown.style.maxHeight = (window.innerHeight - rect.bottom - 14) + 'px';
+    menuDropdown.style.overflowY = 'auto';
+  }
   menuDropdown.dataset.anchor = anchor.id || '';
 }
 

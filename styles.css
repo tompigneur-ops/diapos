@@ -1640,3 +1640,52 @@ input[type="search"] { padding-left: 30px; background-image: linear-gradient(tra
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   V9.2 — SYSTÈME D'ICÔNES SVG (style Lucide, trait uniforme)
+   ═══════════════════════════════════════════════════════════════ */
+
+svg.ico {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: 0 0 auto;
+  display: inline-block;
+  vertical-align: -0.125em;
+}
+
+button:has(> svg.ico), button:has(> span > svg.ico) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.nav-ico svg.ico { width: 18px; height: 18px; display: block; }
+.rail-btn > span svg.ico { width: 20px; height: 20px; display: block; }
+.top-actions svg.ico { width: 15px; height: 15px; }
+#btn-back-home svg.ico { width: 17px; height: 17px; }
+#zoom-bar svg.ico, .zoom-bar svg.ico { width: 15px; height: 15px; }
+#btn-add-slide svg.ico { width: 14px; height: 14px; }
+.menu-check svg.ico { width: 14px; height: 14px; }
+.menu-arrow svg.ico { width: 13px; height: 13px; }
+.thumb-bar svg.ico { width: 13px; height: 13px; }
+.chip .ico, .chip-del svg.ico { width: 12px; height: 12px; }
+.icon-btn svg.ico { width: 15px; height: 15px; }
+.icon-btn.active svg.ico { fill: currentColor; }
+.chev-wrap svg.ico { width: 12px; height: 12px; margin-left: 1px; }
+#help-card svg.ico, .ai-head h3 svg.ico { width: 16px; height: 16px; vertical-align: -3px; }
+.home-nav-foot svg.ico, .ai-actions svg.ico { width: 14px; height: 14px; }
+
+/* Barre de menus : défilement horizontal propre sur petits écrans */
+#menubar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+#menubar::-webkit-scrollbar { display: none; }
+.menubar-btn { flex: 0 0 auto; white-space: nowrap; }

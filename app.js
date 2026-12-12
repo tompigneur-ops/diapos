@@ -2145,7 +2145,7 @@ function checkLayoutIssues() {
 function runLayoutCheck() {
   const issues = checkLayoutIssues();
   if (!issues.length) {
-    toast('Aucun problème de mise en page détecté. ✓');
+    toast('Aucun problème de mise en page détecté');
     return;
   }
   const slidesTouched = Array.from(new Set(issues.map((issue) => issue.si)));
@@ -2293,7 +2293,7 @@ function saveAiKey(key) {
 
 function updateAiKeyState() {
   const el = $('#ai-key-state');
-  if (el) el.textContent = getAiKey() ? '· clé enregistrée ✓' : '· aucune clé';
+  if (el) el.textContent = getAiKey() ? '· clé enregistrée' : '· aucune clé';
 }
 
 function aiStatus(message, isError, loading) {
@@ -2965,7 +2965,7 @@ function renderHomeFavs() {
   if (!favs.length) {
     const empty = document.createElement('p');
     empty.className = 'home-empty';
-    empty.textContent = 'Aucun favori pour le moment. Cliquez sur ★ sur une présentation pour l’épingler ici.';
+    empty.textContent = 'Aucun favori pour le moment. Cliquez sur l’étoile d’une présentation pour l’épingler ici.';
     grid.appendChild(empty);
   }
   requestAnimationFrame(() => scalePreviews(grid));
@@ -4004,7 +4004,7 @@ function renderProjects() {
     sub.innerHTML = '';
     const back = document.createElement('button');
     back.className = 'link-btn';
-    back.textContent = '← Retour aux présentations';
+    back.textContent = 'Retour aux présentations';
     back.addEventListener('click', () => { projectsMode = 'list'; renderProjects(); });
     sub.appendChild(back);
     const title = document.createElement('p');
@@ -4419,8 +4419,8 @@ function clampDropdown(menu) {
       if (next < MENU_MARGIN) next = MENU_MARGIN;
       if (Math.abs(next - (sl + offX)) > 0.5) menu.style.left = (next - offX) + 'px';
     } else if (box.left < MENU_MARGIN) {
-      const right = Math.max(window.innerWidth - box.right, MENU_MARGIN);
-      menu.style.right = right + 'px';
+      menu.style.left = MENU_MARGIN + 'px';
+      menu.style.right = 'auto';
     }
     if (box.top < MENU_MARGIN) menu.style.top = (MENU_MARGIN - offY) + 'px';
   };

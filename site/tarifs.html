@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarifs — Diapos</title>
+<meta name="description" content="Diapos Free et Diapos Premium : mensuel 4,99 €, trimestriel 12,99 €, annuel 39,99 €. Prix TTC. Essai gratuit de 7 jours sans carte bancaire.">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236659E8'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h12' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="logo-dot"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h11"/></svg></span>Diapos</a>
+    <nav class="nav-links">
+      <a href="/#fonctionnalites">Fonctionnalités</a>
+      <a href="/#modeles">Modèles</a>
+      <a href="/tarifs.html" class="active">Tarifs</a>
+      <a href="/#assistant-ia">Assistant IA</a>
+    </nav>
+    <span class="spacer"></span>
+    <span data-auth-nav></span>
+    <span data-auth-nav-guest><a class="btn-nav-ghost" href="/connexion.html">Connexion</a> <a class="btn btn-primary" href="/inscription.html" style="padding:7px 14px;font-size:13.5px">Commencer gratuitement</a></span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="page-hero reveal">
+    <p class="eyebrow">Tarifs</p>
+    <h1>Une formule pour chaque étape.</h1>
+    <p class="lead">Commencez gratuitement, activez un essai Premium de 7 jours sans carte bancaire, puis choisissez la durée qui vous convient. Tous les prix sont TTC.</p>
+    <div class="form-msg" id="msg" role="alert" style="display:none"></div>
+  </section>
+
+  <section class="plans-grid reveal" id="plans">
+    <article class="plan-card">
+      <h3 data-plan-name="free">Diapos Free</h3>
+      <p class="tagline">Pour découvrir et créer.</p>
+      <div class="price"><span data-plan-price="free">0&nbsp;€</span></div>
+      <p class="period" data-plan-period="free">Gratuit pour toujours</p>
+      <ul class="plan-features">
+        <li>Éditeur essentiel</li>
+        <li>3 projets actifs</li>
+        <li>Modèles gratuits</li>
+        <li>Outils de création essentiels</li>
+        <li>Export de base (PNG, JSON, impression)</li>
+      </ul>
+      <button class="btn btn-outline btn-lg" data-checkout="" style="width:100%">Utiliser Free</button>
+      <p class="plan-note" data-plan-renewal="free"></p>
+      <p class="plan-note" data-plan-termination="free"></p>
+    </article>
+
+    <article class="plan-card premium">
+      <span class="plan-badge">Le plus flexible</span>
+      <h3 data-plan-name="premium_monthly">Premium Mensuel</h3>
+      <p class="tagline">Flexibilité maximale.</p>
+      <div class="price"><span data-plan-price="premium_monthly">4,99&nbsp;€</span></div>
+      <p class="period" data-plan-period="premium_monthly">Par mois</p>
+      <ul class="plan-features">
+        <li>Projets illimités</li>
+        <li>Bibliothèque complète de modèles</li>
+        <li>Assistant IA intégré</li>
+        <li>Thèmes exclusifs</li>
+        <li>Export avancé</li>
+      </ul>
+      <button class="btn btn-primary btn-lg" data-checkout="premium_monthly" style="width:100%">Choisir Premium Mensuel</button>
+      <p class="plan-note"><strong data-plan-total="premium_monthly"></strong></p>
+      <p class="plan-note">Équivalent : <span data-plan-equiv="premium_monthly"></span>.</p>
+      <p class="plan-note" data-plan-renewal="premium_monthly"></p>
+      <p class="plan-note" data-plan-termination="premium_monthly"></p>
+    </article>
+
+    <article class="plan-card premium">
+      <h3 data-plan-name="premium_quarterly">Premium Trimestriel</h3>
+      <p class="tagline">Un peu plus, un peu moins.</p>
+      <div class="price"><span data-plan-price="premium_quarterly">12,99&nbsp;€</span></div>
+      <p class="period" data-plan-period="premium_quarterly">Tous les 3 mois</p>
+      <ul class="plan-features">
+        <li>Projets illimités</li>
+        <li>Bibliothèque complète de modèles</li>
+        <li>Assistant IA intégré</li>
+        <li>Thèmes exclusifs</li>
+        <li>Export avancé</li>
+      </ul>
+      <button class="btn btn-primary btn-lg" data-checkout="premium_quarterly" style="width:100%">Choisir Premium Trimestriel</button>
+      <p class="plan-note"><strong data-plan-total="premium_quarterly"></strong></p>
+      <p class="plan-note">Équivalent : <span data-plan-equiv="premium_quarterly"></span>.</p>
+      <p class="plan-note" data-plan-renewal="premium_quarterly"></p>
+      <p class="plan-note" data-plan-termination="premium_quarterly"></p>
+    </article>
+
+    <article class="plan-card premium best">
+      <span class="plan-badge">Meilleure durée</span>
+      <h3 data-plan-name="premium_annual">Premium Annuel</h3>
+      <p class="tagline">Le meilleur rapport durée / prix.</p>
+      <div class="price"><span data-plan-price="premium_annual">39,99&nbsp;€</span></div>
+      <p class="period" data-plan-period="premium_annual">Par an</p>
+      <ul class="plan-features">
+        <li>Projets illimités</li>
+        <li>Bibliothèque complète de modèles</li>
+        <li>Assistant IA intégré</li>
+        <li>Thèmes exclusifs</li>
+        <li>Export avancé</li>
+      </ul>
+      <button class="btn btn-primary btn-lg" data-checkout="premium_annual" style="width:100%">Choisir Premium Annuel</button>
+      <p class="plan-note"><strong data-plan-total="premium_annual"></strong></p>
+      <p class="plan-note">Équivalent : <span data-plan-equiv="premium_annual"></span>.</p>
+      <p class="plan-note" data-plan-renewal="premium_annual"></p>
+      <p class="plan-note" data-plan-termination="premium_annual"></p>
+    </article>
+  </section>
+
+  <section class="trial-band reveal">
+    <div>
+      <h2>Essai Premium de 7 jours, sans carte bancaire</h2>
+      <p>Créez votre compte, vérifiez votre adresse e-mail et activez l'essai depuis « Mon compte ». Pendant 7 jours, vous profitez de toutes les fonctionnalités Premium. Aucun prélèvement : à la fin de l'essai, votre compte revient automatiquement sur Free. Un seul essai par compte.</p>
+    </div>
+    <a class="btn btn-hero-light btn-lg" href="/inscription.html">Créer mon compte</a>
+  </section>
+
+  <section class="reveal" id="comparatif">
+    <h2>Free ou Premium, que change-t-il ?</h2>
+    <div class="card">
+      <table class="compare">
+        <thead><tr><th></th><th>Free</th><th>Premium</th></tr></thead>
+        <tbody>
+          <tr><td>Projets actifs</td><td>3</td><td>Illimités</td></tr>
+          <tr><td>Modèles</td><td>Sélection gratuite</td><td>Bibliothèque complète</td></tr>
+          <tr><td>Assistant IA</td><td>—</td><td>Intégré</td></tr>
+          <tr><td>Thèmes exclusifs</td><td>—</td><td>Inclus</td></tr>
+          <tr><td>Export</td><td>Base (PNG, JSON, impression)</td><td>Avancé</td></tr>
+          <tr><td>Nouveautés</td><td>Standards</td><td>En avant-première</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ttc-note" id="ttc-note" data-plan-note></p>
+  </section>
+
+  <section class="reveal" id="faq">
+    <h2>Questions fréquentes sur les abonnements</h2>
+    <div class="faq">
+      <details><summary>Puis-je résilier à tout moment ?</summary><p>Oui. La résiliation se fait en quelques clics depuis « Mon compte » → « Gérer mon abonnement » (portail client Stripe). Vous conservez l'accès Premium jusqu'à la fin de la période déjà payée.</p></details>
+      <details><summary>L'essai gratuit demande-t-il une carte bancaire ?</summary><p>Non. L'essai de 7 jours est activé depuis votre compte, sans aucune carte. Aucun prélèvement automatique n'a lieu à la fin : le compte repasse sur Free.</p></details>
+      <details><summary>Comment fonctionne le renouvellement ?</summary><p>Chaque abonnement se renouvelle automatiquement à l'échéance de la période choisie (mois, trimestre ou année) tant qu'il n'est pas résilié. Le montant total débité à chaque renouvellement est indiqué sur chaque carte ci-dessus.</p></details>
+      <details><summary>Les prix sont-ils TTC ?</summary><p>Oui, il s'agit des prix TTC applicables aux consommateurs. La TVA applicable est détaillée sur chaque facture.</p></details>
+      <details><summary>Que se passe-t-il si le paiement échoue ?</summary><p>Nous vous envoyons un e-mail et vous pouvez mettre à jour votre moyen de paiement depuis le portail client. Passé un délai, l'accès Premium est suspendu et le compte repasse sur Free.</p></details>
+      <details><summary>Puis-je changer de formule ?</summary><p>Oui, depuis le portail client Stripe : le changement est proratisé par Stripe selon les conditions en vigueur.</p></details>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap cols">
+    <div>
+      <p class="brand-footer">Diapos</p>
+      <p>Créez des présentations modernes, originales et professionnelles.</p>
+    </div>
+    <div>
+      <h4>Produit</h4>
+      <a href="/tarifs.html">Tarifs</a>
+      <a href="/app/">Ouvrir l'éditeur</a>
+      <a href="/inscription.html">Créer un compte</a>
+    </div>
+    <div>
+      <h4>Légal</h4>
+      <a href="/legal/mentions-legales.html">Mentions légales</a>
+      <a href="/legal/cgu.html">CGU</a>
+      <a href="/legal/cgv.html">CGV</a>
+      <a href="/legal/confidentialite.html">Confidentialité</a>
+      <a href="/legal/cookies.html" data-reopen-consent>Cookies</a>
+      <a href="/legal/retractation.html">Rétractation</a>
+      <a href="/legal/contact.html">Contact</a>
+    </div>
+    <div>
+      <h4>Compte</h4>
+      <a href="/connexion.html">Connexion</a>
+      <a href="/compte.html">Mon compte</a>
+    </div>
+  </div>
+  <div class="wrap bottom"><p>© Diapos — Tous droits réservés.</p></div>
+</footer>
+
+<script src="/assets/site.js"></script>
+<script>
+(function () {
+  const msg = document.getElementById('msg');
+
+  function show(kind, text) {
+    msg.className = 'form-msg ' + (kind === 'err' ? 'err' : 'ok');
+    msg.textContent = text;
+    msg.style.display = 'block';
+    msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  document.querySelectorAll('[data-checkout]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      msg.style.display = 'none';
+      const me = window.DIAPOS_ME;
+      if (!me || !me.user) {
+        location.href = '/inscription.html?plan=' + encodeURIComponent(btn.dataset.checkout || 'free');
+        return;
+      }
+      const plan = btn.dataset.checkout;
+      if (!plan) { location.href = '/app/'; return; }
+      btn.disabled = true;
+      try {
+        const r = await fetch('/api/billing/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan }),
+        });
+        const data = await r.json();
+        if (r.ok && data.url) { location.href = data.url; return; }
+        show('err', data.message || 'Le paiement n\u2019est pas encore configur\u00e9. Voir docs/SAAS.md.');
+      } catch {
+        show('err', 'Impossible de contacter le serveur.');
+      } finally { btn.disabled = false; }
+    });
+  });
+
+  const cfg = window.DIAPOS_CFG;
+  if (cfg && cfg.ttcNote) {
+    const el = document.getElementById('ttc-note');
+    el.textContent = cfg.ttcNote;
+    el.style.display = 'block';
+  }
+  if (cfg && cfg.flags && cfg.flags.stripeConfigured === false) {
+    document.querySelectorAll('[data-checkout]').forEach((b) => { if (b.dataset.checkout) b.title = 'Stripe n\u2019est pas encore configur\u00e9 sur ce serveur.'; });
+  }
+})();
+</script>
+</body>
+</html>

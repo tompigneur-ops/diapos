@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nouveau mot de passe — Diapos</title>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236659E8'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h12' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="logo-dot"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h11"/></svg></span>Diapos</a>
+    <span class="spacer"></span>
+  </div>
+</header>
+
+<main class="auth-wrap">
+  <div class="auth-card">
+    <h1>Choisir un nouveau mot de passe</h1>
+    <p class="sub">Votre lien de réinitialisation est valide pendant une heure et ne peut être utilisé qu’une seule fois.</p>
+    <div class="form-msg" id="msg" role="alert"></div>
+    <form id="form" novalidate>
+      <div class="field" data-f="password">
+        <label for="password">Nouveau mot de passe</label>
+        <input id="password" type="password" autocomplete="new-password" required minlength="8">
+        <p class="hint">8 caractères minimum, avec au moins une lettre et un chiffre.</p>
+        <p class="err"></p>
+      </div>
+      <div class="field" data-f="password2">
+        <label for="password2">Confirmation</label>
+        <input id="password2" type="password" autocomplete="new-password" required>
+        <p class="err"></p>
+      </div>
+      <button class="btn btn-primary btn-lg" style="width:100%" type="submit" id="submit">Enregistrer</button>
+    </form>
+    <p class="auth-foot"><a href="/connexion.html">Retour à la connexion</a></p>
+  </div>
+</main>
+
+<script src="/assets/site.js"></script>
+<script>
+(function () {
+  const token = new URLSearchParams(location.search).get('token') || '';
+  const form = document.getElementById('form');
+  const msg = document.getElementById('msg');
+  if (!token) { msg.className = 'form-msg err'; msg.textContent = 'Lien invalide : demandez un nouveau message de réinitialisation.'; form.style.display = 'none'; }
+
+  function setError(name, text) {
+    const f = document.querySelector(`[data-f="${name}"]`);
+    f.classList.toggle('invalid', Boolean(text));
+    f.querySelector('.err').textContent = text || '';
+  }
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    msg.className = 'form-msg';
+    setError('password', ''); setError('password2', '');
+    const password = document.getElementById('password').value;
+    const password2 = document.getElementById('password2').value;
+    let bad = false;
+    if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) { setError('password', '8 caractères minimum, avec au moins une lettre et un chiffre.'); bad = true; }
+    if (password2 !== password) { setError('password2', 'Les deux mots de passe ne correspondent pas.'); bad = true; }
+    if (bad) return;
+    const submit = document.getElementById('submit');
+    submit.disabled = true;
+    try {
+      const r = await fetch('/api/auth/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, password }),
+      });
+      const data = await r.json();
+      if (r.ok) {
+        msg.className = 'form-msg ok';
+        msg.textContent = data.message;
+        setTimeout(() => { location.href = '/connexion.html'; }, 1500);
+      } else {
+        msg.className = 'form-msg err';
+        msg.textContent = data.message || 'Réinitialisation impossible.';
+      }
+    } catch {
+      msg.className = 'form-msg err';
+      msg.textContent = 'Impossible de contacter le serveur.';
+    } finally { submit.disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>

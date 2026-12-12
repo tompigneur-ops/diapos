@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connexion — Diapos</title>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236659E8'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h12' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="logo-dot"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h11"/></svg></span>Diapos</a>
+    <span class="spacer"></span>
+    <a class="btn-nav-ghost" href="/inscription.html">Créer un compte</a>
+  </div>
+</header>
+
+<main class="auth-wrap">
+  <div class="auth-card">
+    <h1>Connexion</h1>
+    <p class="sub">Content de vous revoir sur Diapos.</p>
+    <div class="notice" id="verifie-ok" style="display:none">Votre adresse e-mail a bien été vérifiée. Vous pouvez vous connecter.</div>
+    <div class="form-msg" id="msg" role="alert"></div>
+    <form id="form" novalidate>
+      <div class="field" data-f="email">
+        <label for="email">Adresse e-mail</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <p class="err"></p>
+      </div>
+      <div class="field" data-f="password">
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <p class="err"></p>
+      </div>
+      <p style="text-align:right;margin:-6px 0 14px"><a href="/mot-de-passe-oublie.html" id="forgot">Mot de passe oublié ?</a></p>
+      <button class="btn btn-primary btn-lg" style="width:100%" type="submit" id="submit">Se connecter</button>
+    </form>
+    <p class="auth-foot">Pas encore de compte ? <a href="/inscription.html">Créer un compte gratuitement</a></p>
+  </div>
+</main>
+
+<script src="/assets/site.js"></script>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  if (params.get('verifie') === '1') document.getElementById('verifie-ok').style.display = 'block';
+  if (params.get('verifie') === '0') {
+    const msg = document.getElementById('msg');
+    msg.className = 'form-msg err';
+    msg.textContent = 'Ce lien de vérification est invalide ou a expiré. Connectez-vous puis demandez un nouveau message depuis votre compte.';
+  }
+  if (location.hash === '#forgot') location.href = '/mot-de-passe-oublie.html';
+
+  const form = document.getElementById('form');
+  const msg = document.getElementById('msg');
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    msg.className = 'form-msg';
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const submit = document.getElementById('submit');
+    submit.disabled = true; submit.textContent = 'Connexion…';
+    try {
+      const r = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await r.json();
+      if (r.ok) {
+        location.href = '/compte.html';
+      } else {
+        msg.className = 'form-msg err';
+        msg.textContent = data.message || 'Connexion impossible.';
+      }
+    } catch {
+      msg.className = 'form-msg err';
+      msg.textContent = 'Impossible de contacter le serveur.';
+    } finally {
+      submit.disabled = false; submit.textContent = 'Se connecter';
+    }
+  });
+})();
+</script>
+</body>
+</html>

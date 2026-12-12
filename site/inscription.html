@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Créer un compte — Diapos</title>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236659E8'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h12' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="logo-dot"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h11"/></svg></span>Diapos</a>
+    <span class="spacer"></span>
+    <a class="btn-nav-ghost" href="/connexion.html">Connexion</a>
+  </div>
+</header>
+
+<main class="auth-wrap">
+  <div class="auth-card">
+    <h1>Créez votre compte</h1>
+    <p class="sub">Gratuit, sans carte bancaire. Essai Premium de 7 jours disponible après la création du compte.</p>
+    <div class="form-msg" id="msg" role="alert"></div>
+    <form id="form" novalidate>
+      <div class="row2">
+        <div class="field" data-f="firstName">
+          <label for="firstName">Prénom</label>
+          <input id="firstName" name="firstName" autocomplete="given-name" maxlength="60" required>
+          <p class="err"></p>
+        </div>
+        <div class="field" data-f="lastName">
+          <label for="lastName">Nom</label>
+          <input id="lastName" name="lastName" autocomplete="family-name" maxlength="60" required>
+          <p class="err"></p>
+        </div>
+      </div>
+      <div class="field" data-f="email">
+        <label for="email">Adresse e-mail</label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+        <p class="err"></p>
+      </div>
+      <div class="field" data-f="password">
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8">
+        <div class="pwd-meter" aria-hidden="true"><i id="meter"></i></div>
+        <p class="hint">8 caractères minimum, avec au moins une lettre et un chiffre.</p>
+        <p class="err"></p>
+      </div>
+      <div class="field" data-f="password2">
+        <label for="password2">Confirmation du mot de passe</label>
+        <input id="password2" name="password2" type="password" autocomplete="new-password" required>
+        <p class="err"></p>
+      </div>
+      <div class="field" data-f="acceptCgus">
+        <label class="check" style="margin-bottom:0">
+          <input type="checkbox" id="acceptCgus" required>
+          <span>J’accepte les <a href="/legal/cgu.html" target="_blank">conditions générales d’utilisation</a> et les <a href="/legal/cgv.html" target="_blank">conditions générales de vente</a>. <span style="color:var(--danger)">*</span></span>
+        </label>
+        <p class="err"></p>
+      </div>
+      <div class="field">
+        <label class="check" style="margin-bottom:0">
+          <input type="checkbox" id="marketing">
+          <span>Je souhaite recevoir des nouvelles de Diapos (facultatif, désactivable à tout moment).</span>
+        </label>
+      </div>
+      <button class="btn btn-primary btn-lg" style="width:100%" type="submit" id="submit">Créer mon compte</button>
+    </form>
+    <p class="auth-foot">Déjà un compte ? <a href="/connexion.html">Se connecter</a></p>
+  </div>
+</main>
+
+<script src="/assets/site.js"></script>
+<script>
+(function () {
+  const form = document.getElementById('form');
+  const msg = document.getElementById('msg');
+  const meter = document.getElementById('meter');
+  const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  function fieldOf(name) { return document.querySelector(`[data-f="${name}"]`); }
+  function setError(name, text) {
+    const f = fieldOf(name);
+    if (!f) return;
+    f.classList.toggle('invalid', Boolean(text));
+    const e = f.querySelector('.err');
+    if (e) e.textContent = text || '';
+  }
+  function setMsg(kind, text) { msg.className = 'form-msg ' + kind; msg.textContent = text; }
+
+  document.getElementById('password').addEventListener('input', (e) => {
+    const v = e.target.value;
+    let score = 0;
+    if (v.length >= 8) score++;
+    if (/[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
+    if (/[0-9]/.test(v)) score++;
+    if (/[^a-zA-Z0-9]/.test(v) || v.length >= 14) score++;
+    meter.style.width = (score * 25) + '%';
+    meter.style.background = score <= 1 ? 'var(--danger)' : score === 2 ? 'var(--warn)' : 'var(--ok)';
+  });
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    ['firstName', 'lastName', 'email', 'password', 'password2', 'acceptCgus'].forEach((n) => setError(n, ''));
+    setMsg('', '');
+
+    const firstName = document.getElementById('firstName').value.trim();
+    const lastName = document.getElementById('lastName').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const password2 = document.getElementById('password2').value;
+    const acceptCgus = document.getElementById('acceptCgus').checked;
+    const marketing = document.getElementById('marketing').checked;
+    let bad = false;
+
+    if (!firstName) { setError('firstName', 'Indiquez votre prénom.'); bad = true; }
+    if (!lastName) { setError('lastName', 'Indiquez votre nom.'); bad = true; }
+    if (!emailRe.test(email)) { setError('email', 'Format d’e-mail invalide.'); bad = true; }
+    if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+      setError('password', '8 caractères minimum, avec au moins une lettre et un chiffre.');
+      bad = true;
+    }
+    if (password2 !== password || !password2) { setError('password2', 'Les deux mots de passe ne correspondent pas.'); bad = true; }
+    if (!acceptCgus) { setError('acceptCgus', 'Vous devez accepter les conditions générales pour continuer.'); bad = true; }
+    if (bad) return;
+
+    const submit = document.getElementById('submit');
+    submit.disabled = true; submit.textContent = 'Création…';
+    try {
+      const r = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ firstName, lastName, email, password, acceptCgus, marketing }),
+      });
+      const data = await r.json();
+      if (r.status === 201) {
+        setMsg('ok', data.message + (data.emailDelivery === 'dev-outbox'
+          ? ' (Mode développement : aucun e-mail réel n’a été envoyé, le lien de confirmation est dans les journaux du serveur.)' : ''));
+        form.reset(); meter.style.width = '0';
+      } else if (r.status === 409) {
+        setError('email', data.message); setMsg('err', data.message);
+      } else {
+        if (data.field) setError(data.field, data.message);
+        setMsg('err', data.message || 'Une erreur est survenue.');
+      }
+    } catch {
+      setMsg('err', 'Impossible de contacter le serveur. Vérifiez votre connexion.');
+    } finally {
+      submit.disabled = false; submit.textContent = 'Créer mon compte';
+    }
+  });
+})();
+</script>
+</body>
+</html>

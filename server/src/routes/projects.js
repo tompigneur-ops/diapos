@@ -1,0 +1,61 @@
+'use strict';
+
+/*
+ * PROJETS CLOUD — les quotas sont vérifiés ICI, côté serveur.
+ * Free : 3 projets actifs. Premium / essai : illimités (dans les limites techniques).
+ */
+
+const express = require('express');
+const crypto = require('node:crypto');
+const { queries, now } = require('../db');
+const { requireAuth, COOKIE } = require('./auth');
+const { entitlementsFor } = require('../entitlements');
+
+const router = express.Router();
+const MAX_PROJECT_BYTES = 4 * 1024 * 1024;
+
+router.use(requireAuth);
+
+function quota(user) {
+  const ent = entitlementsFor(user);
+  const count = queries.projectsCount.get(user.id).c;
+  return { ent, count, max: ent.limits.maxProjects };
+}
+
+router.get('/', (req, res) => {
+  const q = quota(req.user);
+  res.json({ projects: queries.projectsList.all(req.user.id), count: q.count, maxProjects: q.max, plan: q.ent.plan });
+});
+
+router.post('/', (req, res) => {
+  const q = quota(req.user);
+  if (q.max !== null && q.count >= q.max) {
+    return res.status(402).json({
+      error: 'quota-atteint',
+      upgrade: true,
+      message: `Votre formule ${q.ent.plan === 'free' ? 'Free' : 'Premium'} autorise ${q.max} projets actifs. Passez à Premium pour les projets illimités.`,
+    });
+  }
+  const { title, data } = req.body || {};
+  if (typeof data !== 'string' || !data) return res.status(400).json({ error: 'donnees-manquantes', message: 'Contenu du projet manquant.' });
+  if (data.length > MAX_PROJECT_BYTES) return res.status(413).json({ error: 'trop-volumineux', message: 'Le projet dépasse la taille maximale (4 Mo).' });
+  const id = crypto.randomUUID();
+  const safeTitle = String(title || 'Sans titre').slice(0, 120);
+  queries.projectInsert.run(id, req.user.id, safeTitle, data, Buffer.byteLength(data), now(), now());
+  res.status(201).json({ ok: true, id, count: q.count + 1, maxProjects: q.max });
+});
+
+router.put('/:id', (req, res) => {
+  const { title, data } = req.body || {};
+  if (!queries.projectGet.get(req.params.id, req.user.id)) return res.status(404).json({ error: 'introuvable' });
+  if (typeof data !== 'string' || data.length > MAX_PROJECT_BYTES) return res.status(413).json({ error: 'trop-volumineux' });
+  queries.projectUpdate.run(String(title || 'Sans titre').slice(0, 120), data, Buffer.byteLength(data), now(), req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+router.delete('/:id', (req, res) => {
+  queries.projectDelete.run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+module.exports = { router };

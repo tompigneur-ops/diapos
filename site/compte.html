@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon compte — Diapos</title>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236659E8'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h12' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="logo-dot"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h11"/></svg></span>Diapos</a>
+    <nav class="nav-links">
+      <a href="/tarifs.html">Tarifs</a>
+      <a href="/app/">Éditeur</a>
+    </nav>
+    <span class="spacer"></span>
+    <button class="btn btn-outline" id="btn-logout-top" type="button">Se déconnecter</button>
+  </div>
+</header>
+
+<main class="wrap account-page">
+  <div class="form-msg" id="msg" role="alert" style="display:none"></div>
+
+  <section class="account-head">
+    <div>
+      <h1>Mon compte</h1>
+      <p class="sub" id="hello-line">Chargement…</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn btn-outline" href="/tarifs.html">Voir les formules</a>
+      <a class="btn btn-primary" href="/app/">Ouvrir l'éditeur</a>
+    </div>
+  </section>
+
+  <div class="account-grid" id="account-content" style="display:none">
+
+    <section class="account-card">
+      <h2>Ma formule</h2>
+      <dl class="kv">
+        <div><dt>Formule actuelle</dt><dd id="kv-formule">—</dd></div>
+        <div><dt>Statut Premium</dt><dd id="kv-premium">—</dd></div>
+        <div><dt>Fin de l'essai</dt><dd id="kv-trial">—</dd></div>
+        <div><dt>Prochaine échéance</dt><dd id="kv-echeance">—</dd></div>
+        <div><dt>Projets</dt><dd id="kv-projets">—</dd></div>
+        <div><dt>Résiliation</dt><dd id="kv-resiliation">—</dd></div>
+      </dl>
+      <div class="actions-row">
+        <button class="btn btn-primary" id="btn-portal" type="button">Gérer mon abonnement</button>
+        <button class="btn btn-outline" id="btn-portal-inline" type="button" style="display:none">Résilier / gérer</button>
+      </div>
+      <p class="hint" id="portal-hint">Le portail client Stripe permet de changer de formule, mettre à jour le moyen de paiement ou résilier en quelques clics.</p>
+
+      <div class="trial-box" id="trial-box" style="display:none">
+        <h3>Essai gratuit de 7 jours</h3>
+        <p id="trial-text">Activez toutes les fonctionnalités Premium pendant 7 jours. Sans carte bancaire, sans prélèvement, un seul essai par compte.</p>
+        <button class="btn btn-primary" id="btn-trial" type="button">Activer mon essai Premium</button>
+        <button class="btn btn-outline" id="btn-remind" type="button" style="display:none">Recevoir un rappel avant la fin</button>
+      </div>
+
+      <h3 style="margin-top:22px">Factures</h3>
+      <div class="invoices" id="invoices">
+        <p class="hint">Aucune facture pour le moment.</p>
+      </div>
+    </section>
+
+    <section class="account-card">
+      <h2>Mon profil</h2>
+      <form id="form-profile" novalidate>
+        <div class="field"><label for="p-first">Prénom</label><input id="p-first" autocomplete="given-name" required><p class="err"></p></div>
+        <div class="field"><label for="p-last">Nom</label><input id="p-last" autocomplete="family-name" required><p class="err"></p></div>
+        <div class="field"><label for="p-email">Adresse e-mail</label><input id="p-email" type="email" disabled><p class="err"></p></div>
+        <p class="hint" id="email-state">—</p>
+        <button class="btn btn-primary" type="submit">Enregistrer le profil</button>
+      </form>
+    </section>
+
+    <section class="account-card">
+      <h2>Mot de passe</h2>
+      <form id="form-password" novalidate>
+        <div class="field"><label for="w-current">Mot de passe actuel</label><input id="w-current" type="password" autocomplete="current-password" required><p class="err"></p></div>
+        <div class="field"><label for="w-new">Nouveau mot de passe</label><input id="w-new" type="password" autocomplete="new-password" required><p class="err"></p></div>
+        <div class="field"><label for="w-confirm">Confirmation</label><input id="w-confirm" type="password" autocomplete="new-password" required><p class="err"></p></div>
+        <p class="hint">Au moins 8 caractères, dont une lettre et un chiffre. Après changement, vos autres sessions sont déconnectées.</p>
+        <button class="btn btn-primary" type="submit">Changer mon mot de passe</button>
+      </form>
+    </section>
+
+    <section class="account-card danger-zone">
+      <h2>Session</h2>
+      <button class="btn btn-outline" id="btn-logout" type="button">Se déconnecter</button>
+      <h2 style="margin-top:28px;color:#c0392b">Supprimer mon compte</h2>
+      <p class="hint">La suppression est définitive : vos projets enregistrés côté serveur, votre abonnement et vos données personnelles seront effacés. Cette action est irréversible.</p>
+      <form id="form-delete" novalidate>
+        <div class="field"><label for="d-pwd">Confirmez avec votre mot de passe</label><input id="d-pwd" type="password" autocomplete="current-password" required><p class="err"></p></div>
+        <button class="btn btn-danger" type="submit">Supprimer définitivement mon compte</button>
+      </form>
+    </section>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap cols">
+    <div>
+      <p class="brand-footer">Diapos</p>
+      <p>Créez des présentations modernes, originales et professionnelles.</p>
+    </div>
+    <div>
+      <h4>Produit</h4>
+      <a href="/tarifs.html">Tarifs</a>
+      <a href="/app/">Ouvrir l'éditeur</a>
+    </div>
+    <div>
+      <h4>Légal</h4>
+      <a href="/legal/mentions-legales.html">Mentions légales</a>
+      <a href="/legal/cgv.html">CGV</a>
+      <a href="/legal/contact.html">Contact</a>
+      <a href="/legal/cookies.html" data-reopen-consent>Cookies</a>
+    </div>
+    <div>
+      <h4>Compte</h4>
+      <a href="/compte.html">Mon compte</a>
+      <a href="/connexion.html">Connexion</a>
+    </div>
+  </div>
+  <div class="wrap bottom"><p>© Diapos — Tous droits réservés.</p></div>
+</footer>
+
+<script src="/assets/site.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const msg = $('msg');
+  function show(kind, text) {
+    msg.className = 'form-msg ' + (kind === 'err' ? 'err' : 'ok');
+    msg.textContent = text;
+    msg.style.display = 'block';
+    msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function clearErrs(form) { form.querySelectorAll('.field').forEach((f) => { f.classList.remove('invalid'); const e = f.querySelector('.err'); if (e) e.textContent = ''; }); }
+  function fieldErr(form, id, text) {
+    const f = form.querySelector('[data-f="' + id + '"]') || $(id).closest('.field');
+    if (f) { f.classList.add('invalid'); const e = f.querySelector('.err'); if (e) e.textContent = text; }
+  }
+  const fmtDate = (iso) => { try { return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return iso; } };
+  const fmtDateTime = (iso) => { try { return new Date(iso).toLocaleString('fr-FR'); } catch { return iso; } };
+
+  async function api(path, opts) {
+    const r = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts || {}));
+    let data = null;
+    try { data = await r.json(); } catch { data = {}; }
+    return { ok: r.ok, status: r.status, data: data || {} };
+  }
+
+  async function loadPortal() {
+    const { ok, status, data } = await api('/api/auth/me');
+    if (!ok) { location.href = '/connexion.html?suite=' + encodeURIComponent(location.pathname); return; }
+    const u = data.user, ent = data.entitlements || {};
+    $('account-content').style.display = '';
+    $('hello-line').textContent = `Bonjour ${u.firstName || ''} ${u.lastName || ''} — ${u.email}`;
+
+    $('kv-formule').textContent = ent.premium ? 'Diapos Premium' : 'Diapos Free';
+    const premBadge = $('kv-premium');
+    premBadge.innerHTML = ent.premium ? '<span class="badge ok">Premium actif</span>' : '<span class="badge">Free</span>';
+    if (ent.source === 'trial' && ent.trial && ent.trial.active) premBadge.innerHTML += ' <span class="badge">via essai</span>';
+
+    $('kv-trial').textContent = ent.trial && ent.trial.active ? 'Le ' + fmtDateTime(ent.trial.endsAt) : (ent.trial && ent.trial.used ? 'Essai déjà utilisé' : 'Pas d\u2019essai en cours');
+    $('kv-echeance').textContent = ent.subscription && ent.subscription.currentPeriodEnd ? fmtDate(ent.subscription.currentPeriodEnd) + (ent.subscription.cancelAtPeriodEnd ? ' (résiliation programmée)' : '') : '— (formule gratuite)';
+    $('kv-resiliation').textContent = ent.subscription ? 'Depuis « Gérer mon abonnement » — accès Premium jusqu\u2019à la fin de la période payée.' : 'Sans objet (aucun abonnement en cours).';
+
+    const cfg = window.DIAPOS_CFG;
+    const maxP = ent.limits && ent.limits.maxProjects;
+    $('kv-projets').textContent = maxP == null ? 'Illimités (Premium)' : `${maxP} projets actifs maximum (Free)`;
+
+    const emailState = $('email-state');
+    if (u.emailVerified) { emailState.textContent = 'Adresse e-mail vérifiée ✔'; emailState.style.color = 'var(--ok, #1a8a5c)'; }
+    else {
+      emailState.innerHTML = 'Adresse non vérifiée. Consultez le message reçu à l\u2019inscription (en mode développement, les e-mails sont conservés dans la table « outbox » du serveur).';
+      emailState.style.color = '#b06a00';
+    }
+
+    $('p-first').value = u.firstName || '';
+    $('p-last').value = u.lastName || '';
+    $('p-email').value = u.email;
+
+    const trialBox = $('trial-box'), trialBtn = $('btn-trial'), remindBtn = $('btn-remind');
+    if (ent.premium && ent.source === 'subscription') { trialBox.style.display = 'none'; }
+    else if (ent.trial && ent.trial.active) {
+      trialBox.style.display = '';
+      $('trial-text').textContent = `Essai Premium en cours jusqu'au ${fmtDateTime(ent.trial.endsAt)}. Aucun prélèvement : à la fin, retour automatique sur Free.`;
+      trialBtn.style.display = 'none';
+      if ((new Date(ent.trial.endsAt).getTime() - Date.now()) < 48 * 3600e3) remindBtn.style.display = '';
+    } else if (ent.trial && ent.trial.used) {
+      trialBox.style.display = '';
+      $('trial-text').textContent = 'Votre essai gratuit a déjà été utilisé. Pour retrouver Premium, choisissez un abonnement sur la page Tarifs.';
+      trialBtn.style.display = 'none';
+    } else if (u.emailVerified) { trialBox.style.display = ''; }
+    else { trialBox.style.display = ''; trialBtn.disabled = true; $('trial-text').textContent = 'Vérifiez d\u2019abord votre adresse e-mail pour activer l\u2019essai gratuit de 7 jours.'; }
+
+    loadInvoices();
+
+    const portalBtns = [$('btn-portal'), $('btn-portal-inline')];
+    if (!ent.subscription) {
+      portalBtns.forEach((b) => { b.style.display = 'none'; });
+      $('portal-hint').textContent = 'Souscrivez un abonnement depuis la page Tarifs pour accéder au portail client.';
+    } else { portalBtns.forEach((b) => b.style.display = ''); }
+
+    async function portal() {
+      const { ok, data } = await api('/api/billing/portal', { method: 'POST' });
+      if (ok && data.url) { location.href = data.url; return; }
+      show('err', data.message || 'Le portail client n\u2019est pas disponible (Stripe non configuré). Voir docs/SAAS.md.');
+    }
+    portalBtns.forEach((b) => { if (b) b.addEventListener('click', portal); });
+
+    trialBtn.addEventListener('click', async () => {
+      trialBtn.disabled = true;
+      const { ok, data } = await api('/api/billing/trial/activate', { method: 'POST' });
+      trialBtn.disabled = false;
+      if (ok) { show('ok', data.message || 'Essai activé.'); loadPortal(); }
+      else show('err', data.message || 'Activation impossible.');
+    });
+    remindBtn.addEventListener('click', async () => {
+      remindBtn.disabled = true;
+      const { ok, data } = await api('/api/billing/trial/remind', { method: 'POST' });
+      remindBtn.disabled = false;
+      show(ok && data.reminded ? 'ok' : 'err', ok && data.reminded ? 'Rappel envoyé.' : (data.reason === 'trop-tot' ? 'Le rappel est possible dans les 48 heures précédant la fin.' : 'Rappel non envoyé.'));
+    });
+
+    $('form-profile').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const form = ev.target; clearErrs(form);
+      const firstName = $('p-first').value.trim(), lastName = $('p-last').value.trim();
+      let bad = false;
+      if (!firstName) { fieldErr(form, 'p-first', 'Prénom requis.'); bad = true; }
+      if (!lastName) { fieldErr(form, 'p-last', 'Nom requis.'); bad = true; }
+      if (bad) return;
+      const { ok, data } = await api('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ firstName, lastName }) });
+      if (ok) show('ok', 'Profil enregistré.'); else show('err', data.message || 'Enregistrement impossible.');
+    });
+
+    $('form-password').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const form = ev.target; clearErrs(form);
+      const cur = $('w-current').value, nw = $('w-new').value, cf = $('w-confirm').value;
+      let bad = false;
+      if (!cur) { fieldErr(form, 'w-current', 'Mot de passe actuel requis.'); bad = true; }
+      if (nw.length < 8 || !/[a-zA-Z]/.test(nw) || !/[0-9]/.test(nw)) { fieldErr(form, 'w-new', 'Au moins 8 caractères, dont une lettre et un chiffre.'); bad = true; }
+      if (nw !== cf) { fieldErr(form, 'w-confirm', 'Les mots de passe ne correspondent pas.'); bad = true; }
+      if (bad) return;
+      const { ok, data } = await api('/api/auth/password', { method: 'POST', body: JSON.stringify({ currentPassword: cur, newPassword: nw }) });
+      if (ok) { show('ok', 'Mot de passe modifié. Vos autres sessions ont été déconnectées.'); form.reset(); }
+      else show('err', data.message || 'Changement impossible.');
+    });
+
+    $('form-delete').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const form = ev.target; clearErrs(form);
+      const pwd = $('d-pwd').value;
+      if (!pwd) { fieldErr(form, 'd-pwd', 'Mot de passe requis.'); return; }
+      if (!confirm('Supprimer définitivement votre compte ? Cette action est irréversible.')) return;
+      const { ok, data } = await api('/api/auth', { method: 'DELETE', body: JSON.stringify({ password: pwd }) });
+      if (ok) { location.href = '/?compte-supprime=1'; return; }
+      show('err', data.message || 'Suppression impossible.');
+    });
+  }
+
+  async function loadInvoices() {
+    const box = $('invoices');
+    const { ok, data } = await api('/api/billing/invoices');
+    if (!ok || !data.invoices || !data.invoices.length) return;
+    box.innerHTML = '';
+    const table = document.createElement('table');
+    table.className = 'compare';
+    table.innerHTML = '<thead><tr><th>Date</th><th>Description</th><th>Montant</th><th>Statut</th></tr></thead>';
+    const tb = document.createElement('tbody');
+    data.invoices.forEach((inv) => {
+      const tr = document.createElement('tr');
+      const cents = Number(inv.amount_total || 0);
+      const amount = inv.amount_total != null ? (cents / 100).toFixed(2).replace('.', ',') + ' €' : '—';
+      tr.innerHTML = `<td>${fmtDate(inv.paidAt || inv.createdAt)}</td><td>${inv.description || 'Abonnement Diapos'}</td><td>${amount}</td><td>${inv.status === 'paid' ? 'Payée' : (inv.status || '—')}</td>`;
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    box.appendChild(table);
+  }
+
+  async function logout() { await api('/api/auth/logout', { method: 'POST' }); location.href = '/'; }
+  $('btn-logout').addEventListener('click', logout);
+  $('btn-logout-top').addEventListener('click', logout);
+
+  loadPortal().catch(() => show('err', 'Impossible de charger votre compte.'));
+})();
+</script>
+</body>
+</html>

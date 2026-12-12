@@ -1,0 +1,21 @@
+{
+  "name": "diapos-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serveur SaaS Diapos : site public, comptes, abonnements (Stripe test), quotas serveur.",
+  "type": "commonjs",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "nodemailer": "^6.9.16",
+    "stripe": "^17.5.0"
+  }
+}

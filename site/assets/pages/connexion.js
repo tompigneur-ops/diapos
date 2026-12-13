@@ -23,8 +23,8 @@
         body: { email, password },
       });
       if (r.ok) {
-        /* Redirection vers le hub « Mes projets » après connexion. */
-        location.href = '/accueil.html';
+        /* Redirection vers l'accueil privé de l'éditeur (« Bonjour » + projets). */
+        location.href = '/app/';
       } else {
         msg.className = 'form-msg err';
         msg.textContent = r.message || 'Connexion impossible.';

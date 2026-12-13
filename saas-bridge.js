@@ -599,19 +599,29 @@
   function mountUI() {
     var actions = document.querySelector('#topbar .top-actions');
     if (!actions) return;
+
+    /* Rangée « Réglages & compte » de l'accueil privé : compléter avec les
+       entrées SaaS (Mon compte, Formule, Cloud) quand l'app les redessine. */
+    document.addEventListener('diapos:home-tools', appendAccountTools);
+    appendAccountTools();
+
     if (document.getElementById('saas-account')) return;
 
-    /* Logo de l'éditeur → retour au hub « Mes projets » (utilisateur connecté
-       uniquement ; sur Pages/hors-ligne le logo reste inchangé). */
+    /* Logo de l'éditeur → accueil privé (vue home « Bonjour » de l'éditeur,
+       Section Accueil) — l'utilisateur reste dans l'application. */
     var brand = document.querySelector('#home-view .brand');
     if (brand && !brand.dataset.saasHome) {
       brand.dataset.saasHome = '1';
       brand.style.cursor = 'pointer';
-      brand.title = 'Mes projets';
-      brand.setAttribute('role', 'link');
+      brand.title = 'Accueil';
+      brand.setAttribute('role', 'button');
       brand.setAttribute('tabindex', '0');
-      brand.addEventListener('click', function () { location.href = '/accueil.html'; });
-      brand.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); location.href = '/accueil.html'; } });
+      var goPrivateHome = function () {
+        if (typeof goHome === 'function') goHome('acc');
+        else location.href = '/app/';
+      };
+      brand.addEventListener('click', goPrivateHome);
+      brand.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); goPrivateHome(); } });
     }
 
     var cloudChip = document.createElement('span');
@@ -637,6 +647,38 @@
     setCloudState('pending');
   }
 
+  function appendAccountTools() {
+    var row = document.getElementById('home-tools');
+    if (!row) return;
+    var existing = row.querySelector('.saas-tools');
+    if (existing) existing.remove();
+    var wrap = document.createElement('span');
+    wrap.className = 'saas-tools';
+    wrap.style.display = 'contents';
+    var premium = isPremium();
+    var planBtn = document.createElement('button');
+    planBtn.type = 'button';
+    planBtn.className = 'home-tool saas-tool' + (premium ? ' premium' : '');
+    planBtn.textContent = 'Formule : ' + (premium ? 'Premium' + (state.ent && state.ent.source === 'trial' ? ' (essai)' : '') : 'Free');
+    planBtn.title = 'Voir les formules et l\'abonnement';
+    planBtn.addEventListener('click', function () { location.href = '/tarifs.html'; });
+    var accountBtn = document.createElement('button');
+    accountBtn.type = 'button';
+    accountBtn.className = 'home-tool saas-tool';
+    accountBtn.textContent = 'Mon compte…';
+    accountBtn.addEventListener('click', function () { location.href = '/compte.html'; });
+    var cloudBtn = document.createElement('button');
+    cloudBtn.type = 'button';
+    cloudBtn.className = 'home-tool saas-tool';
+    cloudBtn.textContent = 'Mes projets cloud…';
+    cloudBtn.addEventListener('click', function () { if (typeof openEditorView === 'function') openEditorView(); openCloudPanel(); });
+    wrap.appendChild(planBtn);
+    wrap.appendChild(accountBtn);
+    wrap.appendChild(cloudBtn);
+    var dangerBtn = row.querySelector('.home-tool.danger');
+    row.insertBefore(wrap, dangerBtn || null);
+  }
+
   function updateAccountChip(btn) {
     btn = btn || document.getElementById('saas-account');
     if (!btn) return;
@@ -659,7 +701,7 @@
     menu.innerHTML =
       '<div class="saas-menu-head"><strong>' + esc(u.firstName + ' ' + (u.lastName || '')) + '</strong>' +
       '<span class="saas-menu-mail">' + esc(u.email || '') + '</span>' + planLabel + '</div>' +
-      '<button type="button" data-act="home">Mes projets (accueil)…</button>' +
+      '<button type="button" data-act="home">Accueil…</button>' +
       '<button type="button" data-act="cloud">Mes projets cloud…</button>' +
       '<button type="button" data-act="account">Mon compte…</button>' +
       '<button type="button" data-act="logout">Se déconnecter</button>';
@@ -672,7 +714,7 @@
       if (!act) return;
       menu.remove();
       if (act === 'cloud') openCloudPanel();
-      if (act === 'home') location.href = '/accueil.html';
+      if (act === 'home') { if (typeof goHome === 'function') goHome('acc'); else location.href = '/app/'; }
       if (act === 'account') location.href = '/compte.html';
       if (act === 'logout') doLogout();
     });

@@ -61,13 +61,14 @@ function req(method, path, body, cookie) {
   });
   check('inscription OK', reg.status === 201, JSON.stringify(reg.body).slice(0, 120));
 
-  /* 2. Page connexion → login → redirection vers /accueil.html. */
+  /* 2. Page connexion → login → redirection vers l'accueil privé de l'éditeur (/app/). */
   await page.goto(BASE + '/connexion.html');
   await page.fill('#email', EMAIL);
   await page.fill('#password', PASSWORD);
   await page.click('#submit');
-  await page.waitForURL('**/accueil.html');
-  check('connexion → redirection /accueil.html', page.url().indexOf('/accueil.html') !== -1);
+  await page.waitForURL('**/app/', { timeout: 15000 });
+  check('connexion → redirection accueil privé (/app/)', page.url().indexOf('/app/') !== -1, page.url());
+  await page.goto(BASE + '/accueil.html');
   await page.waitForSelector('#grid .dash-card.new');
 
   /* 3. État vide + badges + greeting. */
@@ -112,7 +113,22 @@ function req(method, path, body, cookie) {
   check('lien profond ?projet= ouvre le projet', (await page.inputValue('#doc-title')) === 'Exposé Océans');
   await shot(page, 'editeur-projet-ouvert');
   const brandClickable = await page.$eval('#home-view .brand', (el) => el.dataset.saasHome === '1' && el.style.cursor === 'pointer');
-  check('logo éditeur cliquable → hub', brandClickable);
+  check('logo éditeur cliquable → accueil privé', brandClickable);
+
+  /* 6bis. Accueil privé : logo → vue accueil + rangée Réglages & compte (entrées SaaS). */
+  await page.evaluate(() => goHome('acc'));
+  await page.waitForSelector('#home-tools .saas-tool', { timeout: 8000 });
+  const tools = await page.$$eval('#home-tools .home-tool', (els) => els.map((e) => e.textContent.trim()));
+  check('accueil privé : outils réglages présents', tools.some((t) => t.indexOf('Raccourcis') !== -1), JSON.stringify(tools));
+  check('accueil privé : entrées SaaS (compte + formule + cloud)',
+    tools.some((t) => t.indexOf('Mon compte') !== -1) &&
+    tools.some((t) => t.indexOf('Formule') !== -1) &&
+    tools.some((t) => t.indexOf('cloud') !== -1), JSON.stringify(tools));
+  await page.evaluate(() => { const b = document.querySelector('#home-view .brand'); b.click(); });
+  await page.waitForTimeout(200);
+  const accAfterLogo = await page.evaluate(() => document.body.dataset.view === 'home' && !document.querySelector('[data-home-section="acc"]').hidden);
+  check('logo → accueil privé (vue « Bonjour »)', accAfterLogo);
+  await shot(page, 'accueil-prive-outils');
 
   /* 7. Renommage depuis le hub (dialog prompt). */
   await page.goto(BASE + '/accueil.html');

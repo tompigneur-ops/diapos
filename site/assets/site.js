@@ -16,7 +16,7 @@
     const me = await (await fetch('/api/auth/me')).json();
     if (me && me.user) {
       $$('[data-auth-nav]').forEach((el) => {
-        el.innerHTML = '<a class="btn-nav-ghost" href="/compte.html">Mon compte</a> <a class="btn btn-primary" href="/accueil.html" style="padding:7px 14px;font-size:13.5px">Mes projets</a>';
+        el.innerHTML = '<a class="btn-nav-ghost" href="/compte.html">Mon compte</a> <a class="btn btn-primary" href="/app/" style="padding:7px 14px;font-size:13.5px">Mes projets</a>';
       });
       window.DIAPOS_ME = me;
     }

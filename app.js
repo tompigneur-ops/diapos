@@ -1139,6 +1139,17 @@ function renderSlide() {
   }
 }
 
+let thumbsRefreshTimer = 0;
+function scheduleRenderThumbs() {
+  /* Rafraîchit les miniatures après une modification d'élément, sans re-rendu
+   * à chaque événement (débounce 250 ms) pour rester fluide pendant les glissements. */
+  if (thumbsRefreshTimer) return;
+  thumbsRefreshTimer = window.setTimeout(() => {
+    thumbsRefreshTimer = 0;
+    if (typeof renderThumbs === 'function') renderThumbs();
+  }, 250);
+}
+
 function renderThumbs() {
   const holder = $('#thumbs');
   holder.innerHTML = '';
@@ -1257,6 +1268,7 @@ function addElement(type, extra) {
   commit();
   renderSlide();
   renderProps();
+  renderThumbs();
 }
 
 function duplicateSelected() {
@@ -1268,6 +1280,7 @@ function duplicateSelected() {
   commit();
   renderSlide();
   renderProps();
+  renderThumbs();
 }
 
 function deleteSelected() {
@@ -1284,6 +1297,7 @@ function deleteSelected() {
   commit();
   renderSlide();
   renderProps();
+  renderThumbs();
 }
 
 function patchElement(id, patch, options) {
@@ -1292,6 +1306,7 @@ function patchElement(id, patch, options) {
   Object.assign(el, patch);
   saveDoc();
   renderSlide();
+  scheduleRenderThumbs();
   if (!options || !options.skipProps) renderProps();
   if (options && options.commit) commit();
 }
@@ -2883,6 +2898,7 @@ function renderHomeSection(section) {
     renderHomeRecents();
     renderHomeCats('home-cats', homeCategory);
     renderHomeGallery();
+    renderHomeTools();
   } else if (section === 'proj') {
     renderHomeProjects();
   } else if (section === 'tpl') {
@@ -2893,6 +2909,29 @@ function renderHomeSection(section) {
   } else if (section === 'trash') {
     renderHomeTrash();
   }
+}
+
+function renderHomeTools() {
+  const row = $('#home-tools');
+  if (!row) return;
+  row.innerHTML = '';
+  const tools = [
+    { label: 'Clé API IA…', action: openAi },
+    { label: 'Raccourcis clavier', action: openHelp },
+    { label: 'Restaurer une version…', action: () => openProjects('versions') },
+    { label: 'Effacer les données locales', action: wipeAllData, danger: true },
+  ];
+  tools.forEach((tool) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'home-tool' + (tool.danger ? ' danger' : '');
+    btn.textContent = tool.label;
+    btn.addEventListener('click', tool.action);
+    row.appendChild(btn);
+  });
+  /* Le pont SaaS complète cette rangée (Mon compte, Formule, Cloud) quand
+     l'utilisateur est connecté — événement écouté dans saas-bridge.js. */
+  document.dispatchEvent(new CustomEvent('diapos:home-tools'));
 }
 
 function renderHomeRecents() {

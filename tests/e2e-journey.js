@@ -83,11 +83,11 @@ function req(method, path, body, cookie) {
   await page.fill('#email', EMAIL);
   await page.fill('#password', PASSWORD);
   await page.click('#submit');
-  /* V10.8 : la connexion redirige vers le hub « Mes projets » (/accueil.html). */
-  await page.waitForURL('**/accueil.html', { timeout: 8000 });
+  /* V10.9 : la connexion redirige vers l'accueil privé de l'éditeur (/app/). */
+  await page.waitForURL('**/app/', { timeout: 8000 });
   await page.waitForTimeout(1000);
-  check('connexion → hub Mes projets', page.url().endsWith('/accueil.html'));
-  await shot(page, '04-accueil-connecte');
+  check('connexion → accueil privé éditeur (/app/)', page.url().indexOf('/app/') !== -1, page.url());
+  await shot(page, '04-accueil-prive-editeur');
 
   /* 5. Activation de l'essai Premium (sans carte) — depuis Mon compte. */
   await page.goto(BASE + '/compte.html');

@@ -313,6 +313,31 @@ input[type="search"] {
   background: linear-gradient(90deg, var(--border), transparent);
 }
 
+/* Rangée « Réglages & compte » de l'accueil privé */
+.home-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.home-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .15s, transform .15s, background .15s;
+}
+.home-tool:hover { border-color: var(--accent); transform: translateY(-1px); }
+.home-tool.danger:hover { border-color: #e5484d; color: #e5484d; }
+.saas-tool.premium { border-color: rgba(152, 120, 255, .55); color: var(--accent-2); }
+
 .home-cta-row { margin-bottom: 8px; }
 #home-search {
   width: min(460px, 100%);
@@ -478,8 +503,9 @@ input[type="search"] {
   to { transform: translate(-70px, 45px) scale(1.22); opacity: 1; }
 }
 @keyframes heroFloat {
-  from { transform: translateY(-5px); }
-  to { transform: translateY(8px); }
+  /* Départ = position statique (aucun transform) : évite le saut pendant le délai d'animation */
+  from { transform: translateY(0); }
+  to { transform: translateY(13px); }
 }
 
 /* Grilles et cartes */

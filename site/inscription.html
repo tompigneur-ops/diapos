@@ -71,6 +71,7 @@
   </div>
 </main>
 
+<script src="/assets/api.js"></script>
 <script src="/assets/site.js"></script>
 <script>
 (function () {
@@ -128,21 +129,20 @@
     const submit = document.getElementById('submit');
     submit.disabled = true; submit.textContent = 'Création…';
     try {
-      const r = await fetch('/api/auth/register', {
+      const r = await DiaAPI.request('/api/auth/register', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ firstName, lastName, email, password, acceptCgus, marketing }),
+        body: { firstName, lastName, email, password, acceptCgus, marketing },
       });
-      const data = await r.json();
+      const data = r.data;
       if (r.status === 201) {
-        setMsg('ok', data.message + (data.emailDelivery === 'dev-outbox'
+        setMsg('ok', (data.message || 'Compte créé.') + (data.emailDelivery === 'dev-outbox'
           ? ' (Mode développement : aucun e-mail réel n’a été envoyé, le lien de confirmation est dans les journaux du serveur.)' : ''));
         form.reset(); meter.style.width = '0';
       } else if (r.status === 409) {
-        setError('email', data.message); setMsg('err', data.message);
+        setError('email', r.message); setMsg('err', r.message);
       } else {
-        if (data.field) setError(data.field, data.message);
-        setMsg('err', data.message || 'Une erreur est survenue.');
+        if (data.field) setError(data.field, r.message);
+        setMsg('err', r.message || 'Une erreur est survenue.');
       }
     } catch {
       setMsg('err', 'Impossible de contacter le serveur. Vérifiez votre connexion.');

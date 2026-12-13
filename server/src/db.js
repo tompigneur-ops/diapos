@@ -16,7 +16,19 @@ const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
 
-db.exec(`
+/*
+ * MIGRATIONS VERSIONNÉES — exécutées au démarrage, jamais destructives.
+ * Chaque migration est jouée une seule fois (table schema_migrations).
+ * Ne jamais modifier une migration déjà appliquée : en écrire une nouvelle.
+ */
+db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL);');
+
+const MIGRATIONS = [
+  {
+    version: 1,
+    name: 'schema-initial-v105',
+    up: () => {
+      db.exec(`
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email TEXT NOT NULL UNIQUE,
@@ -93,7 +105,109 @@ CREATE TABLE IF NOT EXISTS projects (
 CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_subs_user ON subscriptions(user_id);
-`);
+      `);
+    },
+  },
+  {
+    version: 2,
+    name: 'stripe-events-processed-and-retryable',
+    up: () => {
+      /* Webhooks : distinguer « reçu » de « traité » pour permettre le rejeu de Stripe. */
+      const cols = db.prepare("PRAGMA table_info(stripe_events)").all().map((c) => c.name);
+      if (!cols.includes('processed_at')) db.exec('ALTER TABLE stripe_events ADD COLUMN processed_at TEXT');
+      if (!cols.includes('process_error')) db.exec('ALTER TABLE stripe_events ADD COLUMN process_error TEXT');
+    },
+  },
+  {
+    version: 3,
+    name: 'subscriptions-period-start-and-trial-reminder',
+    up: () => {
+      const subCols = db.prepare('PRAGMA table_info(subscriptions)').all().map((c) => c.name);
+      if (!subCols.includes('current_period_start')) db.exec('ALTER TABLE subscriptions ADD COLUMN current_period_start TEXT');
+      const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+      if (!userCols.includes('trial_reminded_at')) db.exec('ALTER TABLE users ADD COLUMN trial_reminded_at TEXT');
+    },
+  },
+  {
+    version: 4,
+    name: 'invoices-keep-after-account-deletion',
+    up: () => {
+      /* Conservation légale des factures : la table est reconstruite sans CASCADE
+         et user_id devient annulable (anonymisé à la suppression du compte). */
+      db.exec(`
+CREATE TABLE IF NOT EXISTS invoices_v2 (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  stripe_invoice_id TEXT UNIQUE,
+  amount_total INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'eur',
+  status TEXT,
+  hosted_invoice_url TEXT,
+  period_start TEXT,
+  period_end TEXT,
+  created_at TEXT NOT NULL
+);
+INSERT OR IGNORE INTO invoices_v2 (id, user_id, stripe_invoice_id, amount_total, currency, status, hosted_invoice_url, period_start, period_end, created_at)
+  SELECT id, user_id, stripe_invoice_id, amount_total, currency, status, hosted_invoice_url, period_start, period_end, created_at FROM invoices;
+DROP TABLE invoices;
+ALTER TABLE invoices_v2 RENAME TO invoices;
+      `);
+    },
+  },
+  {
+    version: 5,
+    name: 'action-log',
+    up: () => {
+      /* Historique des actions importantes (sécurité, facturation, compte). */
+      db.exec(`
+CREATE TABLE IF NOT EXISTS action_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER,
+  action TEXT NOT NULL,
+  detail TEXT,
+  ip TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_action_log_user ON action_log(user_id);
+      `);
+    },
+  },
+  {
+    version: 6,
+    name: 'outbox-body-rename',
+    up: () => {
+      /* Une base V10.5 réelle nommait la colonne `body` ; le code V10.6 attend
+         `body_text`, et ajoute une colonne `error` pour les échecs d'envoi.
+         Modifications non destructives (contenu conservé). */
+      let cols = db.prepare('PRAGMA table_info(outbox)').all().map((c) => c.name);
+      if (cols.includes('body') && !cols.includes('body_text')) {
+        db.exec('ALTER TABLE outbox RENAME COLUMN body TO body_text');
+        cols = db.prepare('PRAGMA table_info(outbox)').all().map((c) => c.name);
+      }
+      if (!cols.includes('error')) {
+        db.exec('ALTER TABLE outbox ADD COLUMN error TEXT');
+      }
+    },
+  },
+];
+
+function runMigrations() {
+  const applied = new Set(db.prepare('SELECT version FROM schema_migrations').all().map((r) => r.version));
+  for (const m of MIGRATIONS) {
+    if (applied.has(m.version)) continue;
+    db.exec('BEGIN');
+    try {
+      m.up();
+      db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)').run(m.version, m.name, new Date().toISOString());
+      db.exec('COMMIT');
+      console.log('[db] migration appliquée :', m.version, m.name);
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw new Error(`migration ${m.version} (${m.name}) échouée : ${err.message}`);
+    }
+  }
+}
+runMigrations();
 
 const now = () => new Date().toISOString();
 
@@ -118,17 +232,28 @@ const queries = {
   sessionById: db.prepare('SELECT * FROM sessions WHERE id = ?'),
   deleteSession: db.prepare('DELETE FROM sessions WHERE id = ?'),
   deleteSessionsForUser: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
-  upsertSubscription: db.prepare(`INSERT INTO subscriptions (user_id, plan_code, status, stripe_subscription_id, stripe_customer_id, current_period_end, cancel_at_period_end, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  upsertSubscription: db.prepare(`INSERT INTO subscriptions (user_id, plan_code, status, stripe_subscription_id, stripe_customer_id, current_period_start, current_period_end, cancel_at_period_end, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(stripe_subscription_id) DO UPDATE SET
-      plan_code = excluded.plan_code, status = excluded.status, current_period_end = excluded.current_period_end,
+      plan_code = excluded.plan_code, status = excluded.status, current_period_start = excluded.current_period_start,
+      current_period_end = excluded.current_period_end,
       cancel_at_period_end = excluded.cancel_at_period_end, updated_at = excluded.updated_at`),
   activeSubForUser: db.prepare(`SELECT * FROM subscriptions WHERE user_id = ? AND status IN ('active', 'past_due')
     ORDER BY created_at DESC LIMIT 1`),
   subByStripeId: db.prepare('SELECT * FROM subscriptions WHERE stripe_subscription_id = ?'),
   deactivateSubsForUser: db.prepare(`UPDATE subscriptions SET status = 'canceled', updated_at = ? WHERE user_id = ? AND status != 'canceled'`),
-  recordEvent: db.prepare('INSERT OR IGNORE INTO stripe_events (event_id, type, received_at) VALUES (?, ?, ?)'),
-  eventSeen: db.prepare('SELECT event_id FROM stripe_events WHERE event_id = ?'),
+  recordEvent: db.prepare('INSERT INTO stripe_events (event_id, type, received_at) VALUES (?, ?, ?) ON CONFLICT(event_id) DO NOTHING'),
+  eventSeen: db.prepare('SELECT event_id, processed_at FROM stripe_events WHERE event_id = ?'),
+  eventMarkProcessed: db.prepare('UPDATE stripe_events SET processed_at = ?, process_error = NULL WHERE event_id = ?'),
+  eventMarkError: db.prepare('UPDATE stripe_events SET process_error = ? WHERE event_id = ?'),
+  logAction: db.prepare('INSERT INTO action_log (user_id, action, detail, ip, created_at) VALUES (?, ?, ?, ?, ?)'),
+  setTrialReminded: db.prepare('UPDATE users SET trial_reminded_at = ? WHERE id = ?'),
+  usersTrialEndingSoon: db.prepare(`SELECT * FROM users WHERE trial_used = 1 AND email_verified = 1
+    AND trial_reminded_at IS NULL
+    AND trial_ends_at IS NOT NULL
+    AND trial_ends_at > ?
+    AND trial_ends_at <= ?`),
+  usersWithActiveSubs: db.prepare("SELECT * FROM subscriptions WHERE status IN ('active', 'past_due')"),
   insertInvoice: db.prepare(`INSERT OR IGNORE INTO invoices (user_id, stripe_invoice_id, amount_total, currency, status, hosted_invoice_url, period_start, period_end, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
   invoicesForUser: db.prepare('SELECT * FROM invoices WHERE user_id = ? ORDER BY created_at DESC LIMIT 50'),

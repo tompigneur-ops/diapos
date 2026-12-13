@@ -15,11 +15,13 @@ const { PLANS, TRIAL } = require('./config');
 function activeSubscription(userId) {
   const sub = queries.activeSubForUser.get(userId);
   if (!sub) return null;
-  if (sub.status === 'active' && sub.current_period_end &&
-      new Date(sub.current_period_end).getTime() < Date.now()) {
+  /* Période payée expirée (quel que soit le statut local) → plus d'accès. */
+  if (sub.current_period_end && new Date(sub.current_period_end).getTime() < Date.now()) {
     return null;
   }
-  return sub;
+  /* Actif, ou impayé temporaire pendant la période déjà réglée (past_due) : accès maintenu. */
+  if (sub.status === 'active' || sub.status === 'past_due') return sub;
+  return null;
 }
 
 function trialState(user) {
@@ -31,18 +33,21 @@ function trialState(user) {
 function entitlementsFor(user) {
   const sub = activeSubscription(user.id);
   const trial = trialState(user);
-  const premium = Boolean(sub && sub.status === 'active') || trial.active;
+  const premium = Boolean(sub) || trial.active;
   const plan = premium ? 'premium' : 'free';
   const maxProjects = premium ? null : PLANS.free.maxProjects;
   return {
     plan,
     premium,
-    source: sub && sub.status === 'active' ? 'subscription' : (trial.active ? 'trial' : 'none'),
+    source: sub ? 'subscription' : (trial.active ? 'trial' : 'none'),
     subscription: sub ? {
       planCode: sub.plan_code,
       status: sub.status,
+      /* Dates calculées et stockées côté serveur, en UTC (ISO 8601). */
+      startedAt: sub.current_period_start || sub.created_at,
       currentPeriodEnd: sub.current_period_end,
       cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
+      pendingPayment: sub.status === 'past_due',
       canManage: true,
     } : null,
     trial,

@@ -1,7 +1,8 @@
 # Diapos SaaS — Guide de déploiement et de configuration
 
-Ce document décrit l'architecture SaaS ajoutée à Diapos (v10.5) : site public, comptes
-utilisateurs, essai Premium, abonnements Stripe (mode TEST) et permissions serveur.
+Ce document décrit l'architecture SaaS de Diapos (V10.6) : site public, comptes
+utilisateurs, essai Premium, abonnements Stripe (mode TEST), sauvegarde cloud de
+l'éditeur et permissions serveur.
 
 ---
 
@@ -10,27 +11,42 @@ utilisateurs, essai Premium, abonnements Stripe (mode TEST) et permissions serve
 ```
 diapos/
 ├── index.html, app.js, styles.css   → ÉDITEUR (inchangé, vanilla JS, servi sur /app/)
+├── saas-bridge.js / saas-bridge.css → Pont éditeur ⇄ comptes (session, cloud, import, upsell, IA)
 ├── server/                          → Serveur Node.js (Express 4, Node ≥ 22.5)
-│   ├── index.js                     → Démarrage, montage des routes et des fichiers statiques
+│   ├── index.js                     → Démarrage, anti-CSRF (origine), montage des routes
 │   ├── src/config.js                → SOURCE UNIQUE : prix, formules, exploitant, essai
-│   ├── src/db.js                    → SQLite (node:sqlite, WAL) — 7 tables
+│   ├── src/db.js                    → SQLite (node:sqlite, WAL) + migrations versionnées 1→6
 │   ├── src/util.js                  → scrypt, sessions opaques, validations, anti-force-brute
 │   ├── src/mailer.js                → Envoi d'e-mails (nodemailer) ou outbox en développement
 │   ├── src/entitlements.js          → Permissions calculées CÔTÉ SERVEUR uniquement
-│   ├── src/routes/auth.js           → Inscription, vérification, connexion, reset, compte
-│   ├── src/routes/billing.js        → Formules, essai, Checkout, portail, webhooks Stripe
+│   ├── src/trials.js                → Rappels de fin d'essai (planificateur horaire)
+│   ├── src/routes/auth.js           → Inscription, vérification, connexion, reset, compte, suppression
+│   ├── src/routes/billing.js        → Formules, essai, Checkout, portail, webhooks Stripe (rejeu)
 │   ├── src/routes/projects.js       → Projets cloud + quotas (Free : 3, Premium : illimité)
 │   ├── src/routes/ai.js             → Proxy IA (Premium requis, clé MISTRAL_API_KEY serveur)
-│   └── test/server.test.js          → 16 tests (node --test)
-└── site/                            → Site public (landing, inscription, connexion, tarifs,
-                                      compte, pages légales, page d'attente de paiement, 404)
+│   └── test/                        → 24 tests node --test (serveur + migrations)
+├── site/                            → Site public (landing, inscription, connexion, tarifs,
+│                                      compte, pages légales, attente de paiement, 404)
+│   └── assets/api.js                → Couche API centralisée navigateur (window.DiaAPI)
+└── tests/                           → Parcours Playwright (e2e-journey.js, bridge-e2e.js)
 ```
 
 - **Aucune dépendance native** : la base de données utilise le module intégré `node:sqlite`.
 - **Aucun secret côté navigateur** : toutes les clés restent dans les variables
   d'environnement du serveur.
 - **Aucun abonnement activé sur simple redirection** : l'activation vient uniquement d'un
-  webhook Stripe signé, avec idempotence (table `stripe_events`).
+  webhook Stripe signé, avec idempotence (table `stripe_events`). Un événement n'est
+  marqué « traité » qu'APRÈS la réussite du traitement (`processed_at`) : un échec
+  laisse l'événement rejouable (par Stripe ou l'opérateur), sans double activation.
+- **Migrations non destructives** : au démarrage, `src/db.js` applique les migrations
+  versionnées 1 → 6 (table `schema_migrations`). Une base V10.5 existante est migrée
+  sans perte (testé automatiquement, `test/migrations.test.js`). Sauvegardez `DB_PATH`
+  avant chaque mise à jour (simple copie du fichier, SQLite en mode WAL).
+- **Rappels de fin d'essai** : planificateur horaire (`src/trials.js`) envoyant un e-mail
+  aux comptes dont l'essai finit dans moins de 48 h (une seule fois, `trial_reminded_at`).
+- **Suppression de compte** : l'abonnement Stripe est d'abord résilié (aucune facturation
+  future), les factures sont **conservées** (obligation légale, dissociées du compte),
+  puis les données personnelles sont supprimées. Confirmation affichée à l'utilisateur.
 
 ## 2. Démarrage local
 
@@ -130,11 +146,16 @@ professionnel du droit avant toute mise en production commerciale.
 ## 8. Tests
 
 ```bash
-# Suite serveur (16 tests : auth, essai, quotas, webhook, sécurité)
-cd server && node --test test/server.test.js
+# Suite serveur + migrations (24 tests : auth, essai, quotas, isolation entre
+# utilisateurs, webhooks signature/idempotence/REJEU, suppression de compte avec
+# factures conservées, CSRF, IA, migrations non destructives)
+cd server && node --test test/server.test.js test/migrations.test.js
 
-# Parcours navigateur (30 vérifications Playwright, nécessite un serveur sur :8787 avec
-# une base vierge — voir /tmp/uitest/saas-e2e.js dans l'environnement de développement)
+# Parcours navigateur (Playwright, serveur requis sur :8787 avec base vierge) :
+#   tests/e2e-journey.js — parcours bout-en-bout (18 vérifications, captures incluses)
+#   tests/bridge-e2e.js  — pont éditeur ⇄ comptes (19 vérifications)
+
+# Non-régression éditeur : 122 tests (tests/v91-suite.js, v92-suite.js, v10-suite.js)
 ```
 
 ## 9. Limites connues (honnêtes)
@@ -143,7 +164,9 @@ cd server && node --test test/server.test.js
 - Le paiement n'est pas actif tant que Stripe n'est pas configuré (503, jamais simulé).
 - Les factures Stripe sont enregistrées localement ; l'export PDF complet des factures
   conformes reste à configurer (Stripe Invoicing).
-- Le pont éditeur ↔ compte (bouton « Mon compte » dans l'éditeur, IA via `/api/ai/generate`)
-  n'est pas encore intégré à `app.js` — l'éditeur reste servie tel quel sur `/app/`.
+- Conflits de sauvegarde cloud : dernier-écrit-gagne (horodatage serveur) ; un contrôle
+  optimiste complet (ETag/If-Match) reste à ajouter.
+- Gating Premium des modèles complets / thèmes exclusifs / export avancé : annoncés dans
+  l'upsell, non encore vérifiés côté serveur (seuls les projets et l'IA le sont).
 - Les mots de passe sont hachés avec scrypt (jamais en clair) ; pensez à une politique de
   sauvegarde chiffrée de `DB_PATH` en production.

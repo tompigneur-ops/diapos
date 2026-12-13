@@ -448,6 +448,178 @@ test('site public : pages servies, 404 propre, éditeur sur /app', async () => {
   assert.ok(app.raw.toString().includes('Diapos'), 'éditeur servi sur /app/');
 });
 
+/* ---------------- V10.6 : isolation, contrat projets, rejeu webhook, CSRF, IA ---------------- */
+
+function sendWebhook(port, payload) {
+  const buf = Buffer.from(payload);
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: '/api/billing/stripe/webhook', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': buf.length, 'Stripe-Signature': signStripe(payload, WEBHOOK_SECRET) } }, (res) => {
+      const chunks = []; res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString() }));
+    });
+    req.on('error', reject); req.write(buf); req.end();
+  });
+}
+
+function waitUntil(fn, timeoutMs = 8000, stepMs = 250) {
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    (function poll() {
+      Promise.resolve(fn()).then((v) => {
+        if (v) return resolve(v);
+        if (Date.now() - start > timeoutMs) return reject(new Error('condition non atteinte'));
+        setTimeout(poll, stepMs);
+      }).catch(reject);
+    })();
+  });
+}
+
+test('isolation : un utilisateur ne peut ni voir, ni modifier, ni supprimer les projets d’un autre', async () => {
+  const cookieA = await registerAndVerify({ email: 'iso-a@example.com' });
+  const created = await request(PORT_BASIC, 'POST', '/api/projects', { cookie: cookieA, body: { title: 'Secret de A', data: JSON.stringify({ slides: [1] }) } });
+  assert.strictEqual(created.status, 201);
+  const projectId = created.body.id;
+
+  const cookieB = await registerAndVerify({ email: 'iso-b@example.com' });
+  const getB = await request(PORT_BASIC, 'GET', `/api/projects/${projectId}`, { cookie: cookieB });
+  assert.strictEqual(getB.status, 404, 'GET du projet d’autreui refusé');
+  const putB = await request(PORT_BASIC, 'PUT', `/api/projects/${projectId}`, { cookie: cookieB, body: { title: 'Piraté', data: '{}' } });
+  assert.strictEqual(putB.status, 404, 'PUT du projet d’autreui refusé');
+  const delB = await request(PORT_BASIC, 'DELETE', `/api/projects/${projectId}`, { cookie: cookieB });
+  assert.strictEqual(delB.status, 404, 'DELETE du projet d’autreui refusé');
+  const listB = await request(PORT_BASIC, 'GET', '/api/projects', { cookie: cookieB });
+  assert.strictEqual(listB.body.count, 0, 'la liste de B ne contient rien de A');
+  const getA = await request(PORT_BASIC, 'GET', `/api/projects/${projectId}`, { cookie: cookieA });
+  assert.strictEqual(getA.status, 200, 'A voit toujours son projet intact');
+  assert.strictEqual(JSON.parse(getA.body.project.data).slides.length, 1, 'contenu intact après tentatives de B');
+});
+
+test('projets : GET /:id renvoie le document complet, PUT renvoie un horodatage serveur UTC', async () => {
+  const cookie = await registerAndVerify({ email: 'projets@example.com' });
+  const created = await request(PORT_BASIC, 'POST', '/api/projects', { cookie, body: { title: 'Doc', data: JSON.stringify({ title: 'Doc', slides: [{ background: '#fff', elements: [] }] }) } });
+  const id = created.body.id;
+  const one = await request(PORT_BASIC, 'GET', `/api/projects/${id}`, { cookie });
+  assert.strictEqual(one.status, 200);
+  assert.ok(one.body.project.data && one.body.project.sizeBytes > 0);
+  assert.ok(one.body.project.createdAt, 'createdAt présent');
+  const upd = await request(PORT_BASIC, 'PUT', `/api/projects/${id}`, { cookie, body: { title: 'Doc v2', data: JSON.stringify({ title: 'Doc v2', slides: [] }) } });
+  assert.strictEqual(upd.status, 200);
+  assert.ok(upd.body.ok === true && !Number.isNaN(Date.parse(upd.body.updatedAt)), 'updatedAt est une date ISO valide');
+  const after = await request(PORT_BASIC, 'GET', `/api/projects/${id}`, { cookie });
+  assert.strictEqual(after.body.project.title, 'Doc v2');
+});
+
+test('contrat paiement : checkout-status renvoie { activated, pending }, jamais « confirmed »', async () => {
+  /* Le compte doit exister sur l'instance Stripe (8792). */
+  await request(PORT_STRIPE, 'POST', '/api/auth/register', { body: { firstName: 'S', lastName: 'T', email: 'statut@example.com', password: USER.password, acceptCgus: true } });
+  const login = await request(PORT_STRIPE, 'POST', '/api/auth/login', { body: { email: 'statut@example.com', password: USER.password } });
+  const cookie = extractCookie(login.setCookie);
+  const r = await request(PORT_STRIPE, 'GET', '/api/billing/checkout-status?session_id=cs_test_inconnu', { cookie });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.body.activated, false);
+  assert.strictEqual(r.body.pending, true);
+  assert.strictEqual('confirmed' in r.body, false, 'l’ancien champ confirmed a disparu du contrat');
+});
+
+test('webhook : un événement reçu mais non traité est rejouable (pas de perte, pas de double activation)', async () => {
+  const reg = await request(PORT_STRIPE, 'POST', '/api/auth/register', { body: { firstName: 'Re', lastName: 'Jeu', email: 'rejeu@example.com', password: USER.password, acceptCgus: true } });
+  assert.strictEqual(reg.status, 201);
+  const db = new DatabaseSync(dbPathStripe);
+  const uid = db.prepare('SELECT id FROM users WHERE email = ?').get('rejeu@example.com').id;
+  /* Simulation d'un événement REÇU mais dont le traitement n'a jamais abouti. */
+  db.prepare('INSERT INTO stripe_events (event_id, type, received_at) VALUES (?, ?, ?)').run('evt_rejeu_001', 'customer.subscription.updated', new Date().toISOString());
+  db.close();
+
+  const sub = {
+    id: 'sub_rejeu_001', customer: 'cus_rejeu_001', status: 'active',
+    current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400,
+    cancel_at_period_end: false,
+    metadata: { diaposUserId: String(uid), planCode: 'premium_quarterly' },
+  };
+  const payload = JSON.stringify({ id: 'evt_rejeu_001', type: 'customer.subscription.updated', data: { object: sub } });
+  const r1 = await sendWebhook(PORT_STRIPE, payload);
+  assert.strictEqual(r1.status, 200, `rejeu accepté (${r1.status} ${r1.body})`);
+
+  /* Le traitement est confirmé (processed_at renseigné) et l'utilisateur est Premium. */
+  await waitUntil(() => {
+    const d = new DatabaseSync(dbPathStripe, { readOnly: true });
+    const row = d.prepare('SELECT processed_at FROM stripe_events WHERE event_id = ?').get('evt_rejeu_001');
+    d.close();
+    return row && row.processed_at;
+  });
+  const login = await request(PORT_STRIPE, 'POST', '/api/auth/login', { body: { email: 'rejeu@example.com', password: USER.password } });
+  const cookie = extractCookie(login.setCookie);
+  const ent = await request(PORT_STRIPE, 'GET', '/api/billing/entitlements', { cookie });
+  assert.strictEqual(ent.body.premium, true, 'Premium après rejeu');
+  assert.strictEqual(ent.body.subscription.planCode, 'premium_quarterly');
+
+  /* Un nouveau renvoi est reconnu comme doublon (aucune double activation). */
+  const r2 = await sendWebhook(PORT_STRIPE, payload);
+  assert.strictEqual(r2.status, 200);
+  assert.ok(r2.body.includes('duplicate'), `second renvoi = doublon (reçu : ${r2.body})`);
+});
+
+test('suppression de compte avec abonnement actif : résiliation, factures conservées, données effacées', async () => {
+  const reg = await request(PORT_STRIPE, 'POST', '/api/auth/register', { body: { firstName: 'Fac', lastName: 'Ture', email: 'facture@example.com', password: USER.password, acceptCgus: true } });
+  assert.strictEqual(reg.status, 201);
+  let db = new DatabaseSync(dbPathStripe);
+  const uid = db.prepare('SELECT id FROM users WHERE email = ?').get('facture@example.com').id;
+  db.close();
+
+  /* Abonnement actif + une facture, via événements Stripe de test. */
+  const sub = { id: 'sub_fact_001', customer: 'cus_fact_001', status: 'active', current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, cancel_at_period_end: false, metadata: { diaposUserId: String(uid), planCode: 'premium_monthly' } };
+  await sendWebhook(PORT_STRIPE, JSON.stringify({ id: 'evt_fact_sub', type: 'customer.subscription.updated', data: { object: sub } }));
+  await sendWebhook(PORT_STRIPE, JSON.stringify({ id: 'evt_fact_inv', type: 'invoice.paid', data: { object: { id: 'in_test_001', subscription: 'sub_fact_001', amount_total: 499, currency: 'eur', status: 'paid', period_start: Math.floor(Date.now() / 1000), period_end: Math.floor(Date.now() / 1000) + 30 * 86400 } } }));
+
+  const login = await request(PORT_STRIPE, 'POST', '/api/auth/login', { body: { email: 'facture@example.com', password: USER.password } });
+  const cookie = extractCookie(login.setCookie);
+  const inv = await request(PORT_STRIPE, 'GET', '/api/billing/invoices', { cookie });
+  assert.strictEqual(inv.body.invoices.length, 1, 'facture enregistrée');
+
+  const del = await request(PORT_STRIPE, 'DELETE', '/api/auth', { cookie, body: { password: USER.password } });
+  assert.strictEqual(del.status, 200, JSON.stringify(del.body));
+  assert.strictEqual(del.body.ok, true);
+  assert.strictEqual(del.body.subscriptionCancelled, true, 'l’abonnement est résilié avant suppression');
+
+  db = new DatabaseSync(dbPathStripe, { readOnly: true });
+  const userGone = db.prepare('SELECT id FROM users WHERE id = ?').get(uid);
+  assert.ok(!userGone, 'utilisateur supprimé');
+  const invoiceKept = db.prepare('SELECT * FROM invoices WHERE stripe_invoice_id = ?').get('in_test_001');
+  assert.ok(invoiceKept, 'facture CONSERVÉE (obligation légale)');
+  assert.strictEqual(invoiceKept.user_id, null, 'facture dissociée du compte supprimé');
+  const subGone = db.prepare('SELECT * FROM subscriptions WHERE stripe_subscription_id = ?').get('sub_fact_001');
+  assert.ok(!subGone, 'abonnement supprimé avec le compte (pas de facturation future)');
+  const projectsGone = db.prepare('SELECT COUNT(*) AS c FROM projects WHERE user_id = ?').get(uid);
+  assert.strictEqual(projectsGone.c, 0, 'projets supprimés');
+  db.close();
+});
+
+test('CSRF : une origine étrangère est refusée sur les méthodes mutantes', async () => {
+  const r = await request(PORT_BASIC, 'POST', '/api/auth/login', {
+    headers: { Origin: 'https://site-pirate.example' },
+    body: { email: 'x@example.com', password: 'xx' },
+  });
+  assert.strictEqual(r.status, 403, `origine refusée (${r.status})`);
+  assert.strictEqual(r.body.error, 'origine-refusee');
+  /* Sans en-tête Origin (curl, webhooks) : la requête passe normalement. */
+  const r2 = await request(PORT_BASIC, 'POST', '/api/auth/login', { body: { email: 'x@example.com', password: 'xx' } });
+  assert.strictEqual(r2.status, 401, 'sans Origin, la requête atteint la route (401 identifiants invalides)');
+});
+
+test('IA : réservée aux comptes Premium côté serveur, jamais simulée', async () => {
+  const cookie = await registerAndVerify({ email: 'ia@example.com' });
+  const free = await request(PORT_BASIC, 'POST', '/api/ai/generate', { cookie, body: { messages: [{ role: 'user', content: 'Bonjour' }] } });
+  assert.strictEqual(free.status, 402);
+  assert.strictEqual(free.body.error, 'premium-requis');
+
+  /* Premium via essai, mais clé Mistral absente → 503 clair, aucune réponse simulée. */
+  const act = await request(PORT_BASIC, 'POST', '/api/billing/trial/activate', { cookie });
+  assert.strictEqual(act.status, 200);
+  const trial = await request(PORT_BASIC, 'POST', '/api/ai/generate', { cookie, body: { messages: [{ role: 'user', content: 'Bonjour' }] } });
+  assert.strictEqual(trial.status, 503);
+  assert.strictEqual(trial.body.error, 'ia-non-configuree');
+});
+
 test('sécurité : en-têtes, mots de passe jamais dans les pages, secrets jamais exposés', async () => {
   const r = await request(PORT_BASIC, 'GET', '/');
   assert.strictEqual(r.headers['x-content-type-options'], 'nosniff');

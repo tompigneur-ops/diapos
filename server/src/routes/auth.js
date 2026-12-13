@@ -8,7 +8,7 @@
 
 const express = require('express');
 const crypto = require('node:crypto');
-const { queries, now } = require('../db');
+const { db, queries, now } = require('../db');
 const { BASE_URL } = require('../config');
 const {
   hashPassword, verifyPassword, randomToken,
@@ -22,11 +22,12 @@ const { entitlementsFor } = require('../entitlements');
 const router = express.Router();
 
 const COOKIE = 'diapos_session';
-function setSessionCookie(res, token) {
+function setSessionCookie(req, res, token) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: BASE_URL.startsWith('https'),
+    /* Secure dès que la requête réelle est HTTPS (proxy/termination TLS gérée par trust proxy). */
+    secure: req.secure || BASE_URL.startsWith('https'),
     path: '/',
     maxAge: 30 * 24 * 3600 * 1000,
   });
@@ -110,7 +111,7 @@ router.post('/login', (req, res) => {
     return res.status(401).json({ error: 'identifiants-invalides', message: 'E-mail ou mot de passe incorrect.' });
   }
   const session = createSession(user.id, req.ip, req.headers['user-agent']);
-  setSessionCookie(res, session.id);
+  setSessionCookie(req, res, session.id);
   res.json({ ok: true, user: publicUser(user), entitlements: entitlementsFor(user) });
 });
 
@@ -178,19 +179,41 @@ router.post('/password', requireAuth, (req, res) => {
   queries.setPassword.run(hashPassword(newPassword), now(), req.user.id);
   queries.deleteSessionsForUser.run(req.user.id);
   const session = createSession(req.user.id, req.ip, req.headers['user-agent']);
-  setSessionCookie(res, session.id);
+  setSessionCookie(req, res, session.id);
   res.json({ ok: true, message: 'Mot de passe modifié. Les autres sessions ont été déconnectées.' });
 });
 
-/* ---------- Suppression du compte ---------- */
-router.delete('/', requireAuth, (req, res) => {
+/* ---------- Suppression du compte ----------
+ * Ordre strict : 1) résilier l'abonnement Stripe (aucune facturation future),
+ * 2) conserver les factures (obligation légale, anonymisées), 3) supprimer les
+ * données personnelles, 4) confirmer. Le compte n'est supprimé qu'après tout ça. */
+router.delete('/', requireAuth, async (req, res) => {
   const { password } = req.body || {};
   if (!verifyPassword(String(password || ''), req.user.password_hash)) {
     return res.status(400).json({ error: 'mot-de-passe-invalide', message: 'Confirmez votre mot de passe pour supprimer définitivement le compte.' });
   }
-  queries.deleteUser.run(req.user.id);
+  const userId = req.user.id;
+  let subscriptionCancelled = false;
+  try {
+    const { cancelSubscriptionsForUser } = require('./billing');
+    const results = await cancelSubscriptionsForUser(userId);
+    subscriptionCancelled = results.some((r) => r.subscriptionId);
+  } catch (err) {
+    console.error('[compte] résiliation avant suppression :', err.message);
+    /* On n'interrompt pas la suppression : l'abonnement local est déjà marqué annulé
+       par cancelSubscriptionsForUser (aucun entitlement Premium conservé). */
+  }
+  /* Suppression du compte : sessions, projets et abonnements partent en CASCADE ;
+     les factures sont automatiquement dissociées (ON DELETE SET NULL, migration 4). */
+  queries.logAction.run(userId, 'compte-supprime', `email-hash=${crypto.createHash('sha256').update(req.user.email).digest('hex').slice(0, 12)}`, req.ip, now());
+  queries.deleteUser.run(userId);
   res.clearCookie(COOKIE, { path: '/' });
-  res.json({ ok: true, message: 'Compte et données personnelles supprimés.' });
+  res.json({
+    ok: true,
+    subscriptionCancelled,
+    message: 'Compte supprimé. Vos projets et données personnelles ont été effacés ; vos factures sont conservées selon les obligations légales.' +
+      (subscriptionCancelled ? ' Votre abonnement a été résilié : aucune facturation future n\'aura lieu.' : ''),
+  });
 });
 
 module.exports = { router, requireAuth, COOKIE, setSessionCookie, publicUser };

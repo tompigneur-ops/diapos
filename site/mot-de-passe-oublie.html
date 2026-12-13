@@ -34,6 +34,7 @@
   </div>
 </main>
 
+<script src="/assets/api.js"></script>
 <script src="/assets/site.js"></script>
 <script>
 (function () {
@@ -51,10 +52,9 @@
     const submit = document.getElementById('submit');
     submit.disabled = true;
     try {
-      await fetch('/api/auth/forgot', {
+      await DiaAPI.request('/api/auth/forgot', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: { email },
       });
       msg.className = 'form-msg ok';
       msg.textContent = 'Si cette adresse existe, un e-mail de réinitialisation vient d’être envoyé.';

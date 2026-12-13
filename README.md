@@ -1,15 +1,56 @@
 # Diapos studio
 
-Application de présentation type Canva, 100 % statique (aucune dépendance, aucun build) : ouvrez `index.html` dans un navigateur et c'est parti.
+Application de présentation type Canva : éditeur 100 % statique (aucun build) **et** plateforme SaaS complète (comptes, essai Premium 7 jours, abonnements Stripe TEST, sauvegarde cloud, assistant IA serveur).
 
-## Lancer
+## Diapos en SaaS (V10.6) — lancement complet
+
+```bash
+cd server
+npm install
+APP_BASE_URL=http://localhost:8787 node index.js
+# Site public : http://localhost:8787/
+# Éditeur (connecté aux comptes) : http://localhost:8787/app/
+```
+
+Le parcours complet fonctionne de bout en bout : site → inscription → **vérification e-mail** → connexion → essai Premium (sans carte) → éditeur → **sauvegarde cloud** → abonnement → Premium activé **par le webhook Stripe uniquement** (jamais sur simple redirection).
+
+Sans configuration Stripe/SMTP/Mistral, le serveur démarre quand même et **désactive** les fonctionnalités correspondantes (jamais de simulation). Variables d'environnement, configuration Stripe/SMTP/Mistral, migrations SQLite et déploiement Node réel (un hébergement statique ne peut PAS exécuter le serveur) : voir **[docs/SAAS.md](docs/SAAS.md)**. Contrat complet de l'API : **[docs/API.md](docs/API.md)**.
+
+### Comptes dans l'éditeur (`saas-bridge.js`)
+
+L'éditeur historique est inchangé : un pont (`saas-bridge.js`, chargé après `app.js`) ajoute, uniquement quand une session existe —
+
+- détection du compte, chip compte + formule (Free/Premium/essai) dans la barre supérieure ;
+- **sauvegarde cloud automatique** de chaque projet (proprieté serveur, isolation par utilisateur), file d'attente hors ligne et reprise après reconnexion ;
+- **import guidé des projets locaux à la première connexion** : doublons détectés, copies vérifiées, originaux locaux JAMAIS supprimés ;
+- panneau « Mes projets cloud » (ouvrir, supprimer) ;
+- quotas et IA appliqués **côté serveur** : dépassement de quota ou IA hors Premium → fenêtre d'upsell élégante (jamais de blocage brutal) ;
+- l'IA Premium passe par le serveur (`/api/ai/generate`) — aucune clé Mistral dans le navigateur. Sans compte, la clé personnelle historique reste utilisable.
+
+Sur un hébergement statique (GitHub Pages), le pont reste totalement silencieux : l'éditeur fonctionne exactement comme avant.
+
+### Tests (tous exécutés, résultats dans le rapport V10.6)
+
+```bash
+# Serveur : 24 tests (auth, essai, quotas, isolation, webhooks + rejeu, suppression
+# de compte, CSRF, IA, migrations non destructives)
+cd server && node --test test/server.test.js test/migrations.test.js
+
+# Navigateur (Playwright, serveur requis sur :8787 avec base vierge) :
+# tests/e2e-journey.js  — parcours bout-en-bout (18 vérifications)
+# tests/bridge-e2e.js   — pont éditeur ⇄ comptes (19 vérifications)
+
+# Non-régression éditeur : 122 tests (tests/v91-suite.js, v92-suite.js, v10-suite.js)
+```
+
+## Éditeur seul (statique)
 
 - **En local** : double-cliquez sur `index.html`, ou servez le dossier :
   ```bash
   python3 -m http.server 8123
   # puis http://localhost:8123
   ```
-- **En ligne** : hébergez les 3 fichiers sur n'importe quel service statique (GitHub Pages, Netlify, etc.).
+- **En ligne** : hébergez les fichiers sur n'importe quel service statique (GitHub Pages, Netlify, etc.) — sans comptes ni paiements, l'éditeur garde tout son fonctionnement historique.
 
 ## Fonctionnalités
 
@@ -86,8 +127,9 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 - **Générer une diapositive** : décrivez votre sujet, l'IA construit titre + points clés
 - **Présentation complète** : 5 diapositives structurées d'un coup (intro → conclusion)
 - **Améliorer le texte sélectionné** : réécriture percutante en un clic
-- Clé API Mistral à coller dans l'assistant : elle reste dans votre navigateur (localStorage), jamais dans le code
-- Modèle : `mistral-small-latest` via api.mistral.ai
+- **Connecté avec un compte Premium/essai** : l'IA passe par le serveur Diapos (`/api/ai/generate`, clé `MISTRAL_API_KEY` en variable d'environnement — jamais dans le navigateur)
+- **Sans compte** : clé API Mistral à coller dans l'assistant ; elle reste dans votre navigateur (localStorage), jamais dans le code
+- Modèle : `mistral-small-latest`
 
 ### 🏠 Accueil guidé
 
@@ -147,3 +189,8 @@ Application de présentation type Canva, 100 % statique (aucune dépendance, auc
 | `index.html` | Structure et barre d'outils |
 | `styles.css` | Mise en forme de l'éditeur et du mode présentation |
 | `app.js` | Logique complète (document, rendu, historique, export) |
+| `saas-bridge.js` / `saas-bridge.css` | Pont éditeur ⇄ comptes (session, cloud, import, upsell, IA serveur) |
+| `server/` | Serveur Node/Express + SQLite : comptes, essai, Stripe TEST, projets, IA |
+| `site/` | Site public : landing, inscription, connexion, tarifs, compte, pages légales |
+| `docs/` | SAAS.md (déploiement, variables), API.md (contrat), AUDIT-V106.md |
+| `tests/` | Suites de non-régression éditeur + parcours SaaS Playwright |

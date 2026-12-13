@@ -41,6 +41,7 @@
   </div>
 </main>
 
+<script src="/assets/api.js"></script>
 <script src="/assets/site.js"></script>
 <script>
 (function () {
@@ -63,21 +64,16 @@
     const submit = document.getElementById('submit');
     submit.disabled = true; submit.textContent = 'Connexion…';
     try {
-      const r = await fetch('/api/auth/login', {
+      const r = await DiaAPI.request('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: { email, password },
       });
-      const data = await r.json();
       if (r.ok) {
         location.href = '/compte.html';
       } else {
         msg.className = 'form-msg err';
-        msg.textContent = data.message || 'Connexion impossible.';
+        msg.textContent = r.message || 'Connexion impossible.';
       }
-    } catch {
-      msg.className = 'form-msg err';
-      msg.textContent = 'Impossible de contacter le serveur.';
     } finally {
       submit.disabled = false; submit.textContent = 'Se connecter';
     }

@@ -27,6 +27,13 @@ router.get('/', (req, res) => {
   res.json({ projects: queries.projectsList.all(req.user.id), count: q.count, maxProjects: q.max, plan: q.ent.plan });
 });
 
+/* Un utilisateur ne peut lire que SES projets (contrôle du propriétaire dans la requête). */
+router.get('/:id', (req, res) => {
+  const row = queries.projectGet.get(String(req.params.id || ''), req.user.id);
+  if (!row) return res.status(404).json({ error: 'introuvable', message: 'Projet introuvable dans votre compte.' });
+  res.json({ project: { id: row.id, title: row.title, data: row.data, sizeBytes: row.size_bytes, createdAt: row.created_at, updatedAt: row.updated_at } });
+});
+
 router.post('/', (req, res) => {
   const q = quota(req.user);
   if (q.max !== null && q.count >= q.max) {
@@ -47,14 +54,20 @@ router.post('/', (req, res) => {
 
 router.put('/:id', (req, res) => {
   const { title, data } = req.body || {};
-  if (!queries.projectGet.get(req.params.id, req.user.id)) return res.status(404).json({ error: 'introuvable' });
+  const existing = queries.projectGet.get(req.params.id, req.user.id);
+  if (!existing) return res.status(404).json({ error: 'introuvable' });
   if (typeof data !== 'string' || data.length > MAX_PROJECT_BYTES) return res.status(413).json({ error: 'trop-volumineux' });
-  queries.projectUpdate.run(String(title || 'Sans titre').slice(0, 120), data, Buffer.byteLength(data), now(), req.params.id, req.user.id);
-  res.json({ ok: true });
+  const updatedAt = now();
+  queries.projectUpdate.run(String(title || 'Sans titre').slice(0, 120), data, Buffer.byteLength(data), updatedAt, req.params.id, req.user.id);
+  /* Le serveur renvoie l'horodatage UTC de l'enregistrement : le pont l'utilise pour
+     détecter les conflits (dernier-écrit-gagne avec horodatage serveur documenté). */
+  res.json({ ok: true, updatedAt });
 });
 
 router.delete('/:id', (req, res) => {
-  queries.projectDelete.run(req.params.id, req.user.id);
+  /* 404 si le projet n'existe pas ou n'appartient pas à l'utilisateur. */
+  const info = queries.projectDelete.run(req.params.id, req.user.id);
+  if (!info.changes) return res.status(404).json({ error: 'introuvable', message: 'Projet introuvable dans votre compte.' });
   res.json({ ok: true });
 });
 

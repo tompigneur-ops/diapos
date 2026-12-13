@@ -49,7 +49,29 @@ app.use((req, res, next) => {
   next();
 });
 
+/* Anti-CSRF : pour toute mutation (POST/PATCH/PUT/DELETE), l'origine de la requête,
+   si elle est envoyée par le navigateur, doit correspondre à l'hôte servi. */
+app.use((req, res, next) => {
+  if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) return next();
+  const origin = req.headers.origin;
+  if (!origin) return next(); /* clients non navigateurs (curl, webhooks Stripe) */
+  try {
+    const o = new URL(origin);
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    if (o.host !== host) {
+      console.warn('[sécurité] origine rejetée :', origin, '≠', host);
+      return res.status(403).json({ error: 'origine-refusee', message: 'Requête cross-origin non autorisée.' });
+    }
+  } catch {
+    return res.status(403).json({ error: 'origine-refusee', message: 'Origine invalide.' });
+  }
+  next();
+});
+
 app.get('/api/config', (req, res) => res.json(publicConfig()));
+
+/* Rappel automatique de fin d'essai (toutes les heures). */
+require('./src/trials').startTrialReminderScheduler();
 
 app.use('/api/auth', require('./src/routes/auth').router);
 app.use('/api/billing', require('./src/routes/billing').router);

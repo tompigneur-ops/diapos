@@ -102,7 +102,12 @@ function req(method, path, body, cookie) {
   const localStill = await page.evaluate(() => JSON.parse(localStorage.getItem('diapos-projects-v1')).index.some((p) => p.id === 'loc-abc123' && !p.deleted));
   check('original local INTACT (jamais supprimé)', localStill === true);
   const mapping = await page.evaluate(() => JSON.parse(localStorage.getItem('diapos-cloud-map-v1') || '{}'));
-  check('mapping localId→serverId créé', mapping['loc-abc123'] === (serverProj && serverProj.id));
+  /* V10.7 : le mapping porte { id, rev } (révision cloud pour le contrôle de concurrence). */
+  const mapEntry = mapping['loc-abc123'];
+  const mapId = mapEntry && typeof mapEntry === 'object' ? mapEntry.id : mapEntry;
+  check('mapping localId→serverId créé', mapId === (serverProj && serverProj.id));
+  const serverRev = serverProj && serverProj.revision;
+  check('mapping porte la révision serveur (≥ 1, cohérente)', mapEntry && typeof mapEntry === 'object' && Number.isInteger(mapEntry.rev) && mapEntry.rev >= 1 && (serverRev === undefined || mapEntry.rev === serverRev), JSON.stringify({ map: mapEntry, serverRev }));
 
   // Vérification contenu complet
   const getOne = await req('GET', '/api/projects/' + serverProj.id, null, setCookie);

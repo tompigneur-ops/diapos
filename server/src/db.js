@@ -189,6 +189,17 @@ CREATE INDEX IF NOT EXISTS idx_action_log_user ON action_log(user_id);
       }
     },
   },
+  {
+    version: 7,
+    name: 'projects-revision',
+    up: () => {
+      /* Contrôle de version optimiste (V10.7) : chaque projet porte un numéro de
+         révision incrémenté à chaque PUT. Le client renvoie la révision attendue ;
+         une révision distante différente → HTTP 409 (aucun écrasement silencieux). */
+      const cols = db.prepare('PRAGMA table_info(projects)').all().map((c) => c.name);
+      if (!cols.includes('revision')) db.exec('ALTER TABLE projects ADD COLUMN revision INTEGER NOT NULL DEFAULT 1');
+    },
+  },
 ];
 
 function runMigrations() {
@@ -261,7 +272,7 @@ const queries = {
   outboxMarkSent: db.prepare('UPDATE outbox SET sent_at = ? WHERE id = ?'),
   outboxMarkError: db.prepare('UPDATE outbox SET error = ?, sent_at = NULL WHERE id = ?'),
   projectInsert: db.prepare(`INSERT INTO projects (id, user_id, title, data, size_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`),
-  projectUpdate: db.prepare('UPDATE projects SET title = ?, data = ?, size_bytes = ?, updated_at = ? WHERE id = ? AND user_id = ?'),
+  projectUpdate: db.prepare('UPDATE projects SET title = ?, data = ?, size_bytes = ?, updated_at = ?, revision = revision + 1 WHERE id = ? AND user_id = ?'),
   projectDelete: db.prepare('DELETE FROM projects WHERE id = ? AND user_id = ?'),
   projectGet: db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?'),
   projectsCount: db.prepare('SELECT COUNT(*) AS c FROM projects WHERE user_id = ?'),

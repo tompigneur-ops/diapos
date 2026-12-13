@@ -97,12 +97,13 @@ CREATE INDEX idx_projects_user ON projects(user_id);
 
     const d = new DatabaseSync(dbPath, { readOnly: true });
     const applied = d.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((r) => r.version);
-    assert.deepStrictEqual(applied, [1, 2, 3, 4, 5, 6], 'migrations 1 à 6 appliquées sur la base existante');
+    assert.deepStrictEqual(applied, [1, 2, 3, 4, 5, 6, 7], 'migrations 1 à 7 appliquées sur la base existante (7 = projects-revision, V10.7)');
     const user = d.prepare('SELECT * FROM users WHERE email = ?').get('ancienne@example.com');
     assert.ok(user, 'utilisateur V10.5 conservé');
     assert.strictEqual(user.first_name, 'Aline');
     const proj = d.prepare('SELECT * FROM projects WHERE id = ?').get('proj-ancien-1');
     assert.ok(proj && JSON.parse(proj.data).slides.length === 3, 'projet V10.5 intact (contenu identique)');
+    assert.strictEqual(proj.revision, 1, 'migration 7 : le projet existant démarre à la révision 1 (pas de perte, pas de conflit artificiel)');
     const inv = d.prepare('SELECT * FROM invoices WHERE stripe_invoice_id = ?').get('in_ancienne_001');
     assert.ok(inv && inv.user_id === uid, 'facture conservée et toujours liée');
     const evt = d.prepare('SELECT processed_at FROM stripe_events WHERE event_id = ?').get('evt_ancien');

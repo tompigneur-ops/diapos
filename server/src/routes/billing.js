@@ -26,7 +26,15 @@ if (STRIPE.secretKey) {
   if (STRIPE.secretKey.startsWith('sk_live')) {
     console.error('[stripe] REFUS : une clé LIVE (sk_live…) est configurée. Le serveur démarre sans paiement. Utilisez des clés sk_test_… tant que le service n\'est pas validé.');
   } else {
-    stripe = new Stripe(STRIPE.secretKey);
+    /* STRIPE_API_HOST/PORT/PROTOCOL : redirection facultative de l'API Stripe
+       (tests d'intégration avec API simulée uniquement — jamais en production). */
+    const opts = {};
+    if (process.env.STRIPE_API_HOST) {
+      opts.host = process.env.STRIPE_API_HOST;
+      opts.port = Number(process.env.STRIPE_API_PORT || 443);
+      opts.protocol = process.env.STRIPE_API_PROTOCOL || 'http';
+    }
+    stripe = new Stripe(STRIPE.secretKey, opts);
   }
 }
 
@@ -161,16 +169,77 @@ router.get('/invoices', requireAuth, (req, res) => {
 });
 
 /*
- * ---------- Webhook Stripe (signature vérifiée) ----------
- * Cycle de vie d'un événement :
- *   1. reçu      → INSERT dans stripe_events (received_at)
- *   2. traitement → le switch s'exécute (peut échouer)
- *   3. confirmé  → processed_at renseigné UNIQUEMENT après un traitement réussi
- * Un événement reçu mais non traité peut être rejoué (par Stripe ou un opérateur) :
- * on ne répond « duplicate » que s'il est déjà TRAITÉ. Les upserts sont idempotents,
- * donc un rejeu ne produit jamais de double activation.
+ * ---------- Webhook Stripe (signature vérifiée, traitement SYNCHRONE) ----------
+ * V10.7 : le traitement est achevé AVANT la réponse HTTP. Stripe peut ainsi
+ * détecter les échecs et rejouer l'événement.
+ *   1. vérification de la signature (400 si invalide) ;
+ *   2. enregistrement « reçu » (stripe_events) ;
+ *   3. traitement complet (await) — verrou anti-concurrence par event_id ;
+ *   4. 200 UNIQUEMENT après confirmation (processed_at renseigné) ;
+ *   5. en cas d'échec : erreur enregistrée + réponse 5xx → Stripe rejouera.
+ * Les événements déjà traités répondent « duplicate » sans nouvel effet
+ * (upserts idempotents : jamais de double activation ni de double facturation).
+ * NB : le verrou est local au processus ; en déploiement multi-instances, les
+ * upserts idempotents restent la garantie anti-double-effet.
  */
-router.post('/stripe/webhook', express.raw({ type: 'application/json' }), (req, res) => {
+const processingEvents = new Map(); /* event_id → Promise de traitement en cours */
+
+async function processStripeEvent(event) {
+  switch (event.type) {
+    case 'checkout.session.completed': {
+      const session = event.data.object;
+      if (session.mode === 'subscription' && session.subscription) {
+        const sub = await stripe.subscriptions.retrieve(session.subscription);
+        await applySubscription(sub);
+      }
+      break;
+    }
+    case 'customer.subscription.updated':
+    case 'customer.subscription.created':
+      await applySubscription(event.data.object);
+      break;
+    case 'customer.subscription.deleted': {
+      const s = event.data.object;
+      const existing = queries.subByStripeId.get(s.id);
+      if (existing) {
+        queries.upsertSubscription.run(existing.user_id, existing.plan_code, 'canceled', s.id, s.customer,
+          existing.current_period_start || null, null, 0, now(), now());
+      }
+      break;
+    }
+    case 'invoice.payment_failed': {
+      const invoice = event.data.object;
+      const subRow = invoice.subscription ? queries.subByStripeId.get(invoice.subscription) : null;
+      const userId = Number(invoice.metadata?.diaposUserId || subRow?.user_id || 0);
+      if (userId) {
+        queries.upsertSubscription.run(
+          userId, subRow?.plan_code || 'premium_monthly', 'past_due', invoice.subscription, invoice.customer,
+          subRow?.current_period_start || null,
+          subRow?.current_period_end || (invoice.period_end ? new Date(invoice.period_end * 1000).toISOString() : null),
+          0, now(), now());
+        const user = queries.userById.get(userId);
+        if (user) { try { await paymentFailedEmail(user.email, `${BASE_URL}/compte.html`); } catch (e) { console.error('[mail] échec :', e.message); } }
+      }
+      break;
+    }
+    case 'invoice.paid': {
+      const invoice = event.data.object;
+      const subRow = invoice.subscription ? queries.subByStripeId.get(invoice.subscription) : null;
+      if (subRow) {
+        queries.insertInvoice.run(subRow.user_id, invoice.id, invoice.amount_total, invoice.currency, invoice.status,
+          invoice.hosted_invoice_url || null,
+          invoice.period_start ? new Date(invoice.period_start * 1000).toISOString() : null,
+          invoice.period_end ? new Date(invoice.period_end * 1000).toISOString() : null,
+          now());
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+router.post('/stripe/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   if (!stripeConfigured) return res.status(503).send('Stripe non configuré');
   let event;
   try {
@@ -181,75 +250,38 @@ router.post('/stripe/webhook', express.raw({ type: 'application/json' }), (req, 
   }
 
   const seen = queries.eventSeen.get(event.id);
-  if (seen && seen.processed_at) return res.json({ received: true, duplicate: true });
+  if (seen && seen.processed_at) return res.json({ received: true, processed: true, duplicate: true });
   if (!seen) queries.recordEvent.run(event.id, event.type, now());
 
-  void (async () => {
-    try {
-      switch (event.type) {
-        case 'checkout.session.completed': {
-          const session = event.data.object;
-          if (session.mode === 'subscription' && session.subscription) {
-            const sub = await stripe.subscriptions.retrieve(session.subscription);
-            await applySubscription(sub);
-          }
-          break;
-        }
-        case 'customer.subscription.updated':
-        case 'customer.subscription.created':
-          await applySubscription(event.data.object);
-          break;
-        case 'customer.subscription.deleted': {
-          const s = event.data.object;
-          const existing = queries.subByStripeId.get(s.id);
-          if (existing) {
-            queries.upsertSubscription.run(existing.user_id, existing.plan_code, 'canceled', s.id, s.customer,
-              existing.current_period_start || null, null, 0, now(), now());
-          }
-          break;
-        }
-        case 'invoice.payment_failed': {
-          const invoice = event.data.object;
-          const subRow = invoice.subscription ? queries.subByStripeId.get(invoice.subscription) : null;
-          const userId = Number(invoice.metadata?.diaposUserId || subRow?.user_id || 0);
-          if (userId) {
-            queries.upsertSubscription.run(
-              userId, subRow?.plan_code || 'premium_monthly', 'past_due', invoice.subscription, invoice.customer,
-              subRow?.current_period_start || null,
-              subRow?.current_period_end || (invoice.period_end ? new Date(invoice.period_end * 1000).toISOString() : null),
-              0, now(), now());
-            const user = queries.userById.get(userId);
-            if (user) { try { await paymentFailedEmail(user.email, `${BASE_URL}/compte.html`); } catch (e) { console.error('[mail] échec :', e.message); } }
-          }
-          break;
-        }
-        case 'invoice.paid': {
-          const invoice = event.data.object;
-          const subRow = invoice.subscription ? queries.subByStripeId.get(invoice.subscription) : null;
-          if (subRow) {
-            queries.insertInvoice.run(subRow.user_id, invoice.id, invoice.amount_total, invoice.currency, invoice.status,
-              invoice.hosted_invoice_url || null,
-              invoice.period_start ? new Date(invoice.period_start * 1000).toISOString() : null,
-              invoice.period_end ? new Date(invoice.period_end * 1000).toISOString() : null,
-              now());
-          }
-          break;
-        }
-        default:
-          break;
+  /* Anti-concurrence : deux livraisons simultanées du même événement partagent
+     la MÊME promesse — le traitement n'a lieu qu'une fois. */
+  let running = processingEvents.get(event.id);
+  if (!running) {
+    running = (async () => {
+      try {
+        await processStripeEvent(event);
+        /* Confirmation UNIQUEMENT après traitement réussi. */
+        queries.eventMarkProcessed.run(now(), event.id);
+        queries.logAction.run(null, 'stripe-event', event.type + ' ' + event.id, null, now());
+        console.log(`[stripe] événement traité : ${event.type} (${event.id})`);
+        return { ok: true };
+      } catch (err) {
+        /* PAS de processed_at : Stripe rejouera l'événement. */
+        queries.eventMarkError.run(String(err.message).slice(0, 500), event.id);
+        console.error(`[stripe] traitement de ${event.type} échoué (rejeu attendu) :`, err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        processingEvents.delete(event.id);
       }
-      /* Confirmation UNIQUEMENT après traitement réussi. */
-      queries.eventMarkProcessed.run(now(), event.id);
-      queries.logAction.run(null, 'stripe-event', event.type + ' ' + event.id, null, now());
-      console.log(`[stripe] événement traité : ${event.type} (${event.id})`);
-    } catch (err) {
-      /* PAS de processed_at : Stripe rejouera l'événement. Pas de réponse 2X prématurée. */
-      queries.eventMarkError.run(String(err.message).slice(0, 500), event.id);
-      console.error(`[stripe] traitement de ${event.type} échoué (rejeu attendu) :`, err.message);
-    }
-  })();
+    })();
+    processingEvents.set(event.id, running);
+  }
 
-  res.json({ received: true });
+  const outcome = await running;
+  if (!outcome.ok) {
+    return res.status(500).json({ received: true, processed: false, error: 'traitement-echoue', message: 'Le traitement de l\'événement a échoué : il sera rejoué.' });
+  }
+  res.json({ received: true, processed: true });
 });
 
 async function applySubscription(sub) {
@@ -271,26 +303,43 @@ async function applySubscription(sub) {
 
 /* Résiliation programmatique (suppression de compte) : annule à la fin de la période
    payée via l'API Stripe si configuré ; marque localement la résiliation programmée. */
+/*
+ * Résiliation avant suppression de compte (V10.7 — Phase 4).
+ * Stripe DOIT confirmer chaque résiliation : on vérifie que l'objet renvoyé
+ * porte bien cancel_at_period_end = true. En cas d'échec ou d'indisponibilité
+ * de l'API, on LÈVE une erreur : le compte n'est PAS supprimé et aucune
+ * « résiliation » n'est annoncée. Aucune résiliation locale n'est enregistrée
+ * tant que Stripe n'a pas confirmé (source de vérité).
+ * Sans Stripe configuré (aucun paiement possible sur cette instance), la
+ * résiliation est purement locale : il n'existe aucun abonnement réel à annuler.
+ */
 async function cancelSubscriptionsForUser(userId) {
   const { db } = require('../db');
   const rows = db.prepare("SELECT * FROM subscriptions WHERE user_id = ? AND status IN ('active', 'past_due')").all(userId);
   const results = [];
   for (const row of rows) {
-    let cancelledViaStripe = false;
+    let confirmedByStripe = false;
     if (stripe && row.stripe_subscription_id) {
+      let updated = null;
       try {
-        await stripe.subscriptions.update(row.stripe_subscription_id, { cancel_at_period_end: true });
-        cancelledViaStripe = true;
+        updated = await stripe.subscriptions.update(row.stripe_subscription_id, { cancel_at_period_end: true });
       } catch (err) {
-        console.error('[stripe] résiliation impossible :', err.message);
-        /* La résiliation locale reste programmée : aucune facturation future ne sera
-           créée par Diapos ; Stripe restera la source de vérité à la synchronisation. */
+        console.error('[stripe] résiliation refusée/indisponible pour', row.stripe_subscription_id, ':', err.message);
+        throw new Error(`stripe-resiliation-impossible: ${row.stripe_subscription_id} (${err.message})`);
       }
+      /* Confirmation EXPLICITE : Stripe doit renvoyer l'abonnement avec
+         cancel_at_period_end = true. Sans cela, on considère l'opération échouée. */
+      if (!updated || updated.id !== row.stripe_subscription_id || updated.cancel_at_period_end !== true) {
+        console.error('[stripe] résiliation NON confirmée pour', row.stripe_subscription_id);
+        throw new Error(`stripe-resiliation-non-confirmee: ${row.stripe_subscription_id}`);
+      }
+      confirmedByStripe = true;
     }
+    /* Seulement après confirmation (ou sans Stripe configuré) : mise à jour locale. */
     queries.upsertSubscription.run(
       row.user_id, row.plan_code, 'canceled', row.stripe_subscription_id, row.stripe_customer_id,
       row.current_period_start, row.current_period_end, 1, row.created_at, now());
-    results.push({ subscriptionId: row.stripe_subscription_id, cancelledViaStripe });
+    results.push({ subscriptionId: row.stripe_subscription_id, cancelledViaStripe: confirmedByStripe });
   }
   return results;
 }

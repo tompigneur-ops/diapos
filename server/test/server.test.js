@@ -2,9 +2,12 @@
 
 /*
  * Tests serveur Diapos SaaS — node --test
- * Deux instances de serveur sont démarrées :
+ * Trois instances de serveur sont démarrées :
  *   - 8791 sans configuration Stripe (checkout 503, essai, quota, comptes)
  *   - 8792 avec Stripe "test factice" (webhook : signature, idempotence, activation)
+ *   - 8794 avec Stripe pointé vers une API Stripe SIMULÉE locale (port 8799)
+ *     via STRIPE_API_HOST/PORT/PROTOCOL : sert aux tests de résiliation confirmée
+ *     (suppression de compte, Phase 4 V10.7).
  * La base est temporaire ; les e-mails sont conservés dans la table outbox.
  */
 
@@ -21,10 +24,14 @@ const { DatabaseSync } = require('node:sqlite');
 const SERVER_DIR = path.join(__dirname, '..');
 const PORT_BASIC = 8791;
 const PORT_STRIPE = 8792;
+const PORT_API = 8794;
+const PORT_MOCK = 8799;
 const WEBHOOK_SECRET = 'whsec_test_local_secret';
 
-let tmpDir, dbPathBasic, dbPathStripe;
-let procBasic, procStripe;
+let tmpDir, dbPathBasic, dbPathStripe, dbPathApi;
+let procBasic, procStripe, procApi;
+let mockServer;
+const mockStripeRequests = [];
 
 function request(port, method, reqPath, { body, headers, cookie } = {}) {
   return new Promise((resolve, reject) => {
@@ -118,10 +125,44 @@ function signStripe(payload, secret, timestamp = Math.floor(Date.now() / 1000)) 
 
 /* ================================================================ */
 
+/* API Stripe simulée (Phase 4 V10.7) : accepte / refuse / indisponible.
+   Chaque requête est enregistrée pour que les tests puissent vérifier que
+   l'API a RÉELLEMENT reçu la demande de résiliation. */
+function startMockStripe(port) {
+  return http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      mockStripeRequests.push({ method: req.method, url: req.url, body, at: Date.now() });
+      const m = (req.url || '').match(/^\/v1\/subscriptions\/([^/?]+)/);
+      if (!m) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { type: 'invalid_request_error', message: 'Ressource inconnue (mock Stripe)' } }));
+        return;
+      }
+      const subId = decodeURIComponent(m[1]);
+      if (subId.startsWith('sub_refuse')) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { type: 'api_error', message: 'Résiliation refusée (mock Stripe)' } }));
+        return;
+      }
+      if (subId.startsWith('sub_down')) {
+        req.socket.destroy(); /* API indisponible : la connexion est coupée. */
+        return;
+      }
+      /* Cas nominal : Stripe confirme la résiliation (cancel_at_period_end=true). */
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: subId, object: 'subscription', status: 'active', cancel_at_period_end: true }));
+    });
+  });
+}
+
 before(async () => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'diapos-test-'));
   dbPathBasic = path.join(tmpDir, 'basic.db');
   dbPathStripe = path.join(tmpDir, 'stripe.db');
+  dbPathApi = path.join(tmpDir, 'api.db');
   procBasic = startServer(PORT_BASIC, { DB_PATH: dbPathBasic });
   procStripe = startServer(PORT_STRIPE, {
     DB_PATH: dbPathStripe,
@@ -131,11 +172,25 @@ before(async () => {
     STRIPE_PRICE_QUARTERLY: 'price_test_quarterly',
     STRIPE_PRICE_ANNUAL: 'price_test_annual',
   });
-  await Promise.all([waitReady(PORT_BASIC), waitReady(PORT_STRIPE)]);
+  mockServer = startMockStripe(PORT_MOCK);
+  await new Promise((resolve) => mockServer.listen(PORT_MOCK, '127.0.0.1', resolve));
+  procApi = startServer(PORT_API, {
+    DB_PATH: dbPathApi,
+    STRIPE_SECRET_KEY: 'sk_test_fake_local',
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    STRIPE_API_HOST: '127.0.0.1',
+    STRIPE_API_PORT: String(PORT_MOCK),
+    STRIPE_API_PROTOCOL: 'http',
+    STRIPE_PRICE_MONTHLY: 'price_test_monthly',
+    STRIPE_PRICE_QUARTERLY: 'price_test_quarterly',
+    STRIPE_PRICE_ANNUAL: 'price_test_annual',
+  });
+  await Promise.all([waitReady(PORT_BASIC), waitReady(PORT_STRIPE), waitReady(PORT_API)]);
 });
 
 after(() => {
-  for (const p of [procBasic, procStripe]) { try { p.kill('SIGKILL'); } catch { /* déjà mort */ } }
+  for (const p of [procBasic, procStripe, procApi]) { try { p.kill('SIGKILL'); } catch { /* déjà mort */ } }
+  try { mockServer.close(); } catch { /* rien */ }
   try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* rien */ }
 
 });
@@ -559,39 +614,143 @@ test('webhook : un événement reçu mais non traité est rejouable (pas de pert
   assert.ok(r2.body.includes('duplicate'), `second renvoi = doublon (reçu : ${r2.body})`);
 });
 
-test('suppression de compte avec abonnement actif : résiliation, factures conservées, données effacées', async () => {
-  const reg = await request(PORT_STRIPE, 'POST', '/api/auth/register', { body: { firstName: 'Fac', lastName: 'Ture', email: 'facture@example.com', password: USER.password, acceptCgus: true } });
-  assert.strictEqual(reg.status, 201);
-  let db = new DatabaseSync(dbPathStripe);
-  const uid = db.prepare('SELECT id FROM users WHERE email = ?').get('facture@example.com').id;
+async function createUserWithSubscription(port, dbFile, email, subId, customerId) {
+  const reg = await request(port, 'POST', '/api/auth/register', { body: { firstName: 'Fac', lastName: 'Ture', email, password: USER.password, acceptCgus: true } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.body));
+  const db = new DatabaseSync(dbFile);
+  const uid = db.prepare('SELECT id FROM users WHERE email = ?').get(email).id;
   db.close();
-
-  /* Abonnement actif + une facture, via événements Stripe de test. */
-  const sub = { id: 'sub_fact_001', customer: 'cus_fact_001', status: 'active', current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, cancel_at_period_end: false, metadata: { diaposUserId: String(uid), planCode: 'premium_monthly' } };
-  await sendWebhook(PORT_STRIPE, JSON.stringify({ id: 'evt_fact_sub', type: 'customer.subscription.updated', data: { object: sub } }));
-  await sendWebhook(PORT_STRIPE, JSON.stringify({ id: 'evt_fact_inv', type: 'invoice.paid', data: { object: { id: 'in_test_001', subscription: 'sub_fact_001', amount_total: 499, currency: 'eur', status: 'paid', period_start: Math.floor(Date.now() / 1000), period_end: Math.floor(Date.now() / 1000) + 30 * 86400 } } }));
-
-  const login = await request(PORT_STRIPE, 'POST', '/api/auth/login', { body: { email: 'facture@example.com', password: USER.password } });
+  /* Abonnement actif + une facture, via événements Stripe de test signés. */
+  const sub = { id: subId, customer: customerId, status: 'active', current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, cancel_at_period_end: false, metadata: { diaposUserId: String(uid), planCode: 'premium_monthly' } };
+  await sendWebhook(port, JSON.stringify({ id: 'evt_' + subId, type: 'customer.subscription.updated', data: { object: sub } }));
+  await sendWebhook(port, JSON.stringify({ id: 'evt_inv_' + subId, type: 'invoice.paid', data: { object: { id: 'in_' + subId, subscription: subId, amount_total: 499, currency: 'eur', status: 'paid', period_start: Math.floor(Date.now() / 1000), period_end: Math.floor(Date.now() / 1000) + 30 * 86400 } } }));
+  const login = await request(port, 'POST', '/api/auth/login', { body: { email, password: USER.password } });
   const cookie = extractCookie(login.setCookie);
-  const inv = await request(PORT_STRIPE, 'GET', '/api/billing/invoices', { cookie });
+  assert.ok(cookie, 'cookie de session obtenu');
+  return { uid, cookie };
+}
+
+test('suppression de compte avec abonnement actif : résiliation Stripe acceptée par le mock, factures conservées, données effacées', async () => {
+  const before = mockStripeRequests.length;
+  const { uid, cookie } = await createUserWithSubscription(PORT_API, dbPathApi, 'facture@example.com', 'sub_ok_001', 'cus_ok_001');
+
+  const inv = await request(PORT_API, 'GET', '/api/billing/invoices', { cookie });
   assert.strictEqual(inv.body.invoices.length, 1, 'facture enregistrée');
 
-  const del = await request(PORT_STRIPE, 'DELETE', '/api/auth', { cookie, body: { password: USER.password } });
+  const del = await request(PORT_API, 'DELETE', '/api/auth', { cookie, body: { password: USER.password } });
   assert.strictEqual(del.status, 200, JSON.stringify(del.body));
   assert.strictEqual(del.body.ok, true);
   assert.strictEqual(del.body.subscriptionCancelled, true, 'l’abonnement est résilié avant suppression');
 
-  db = new DatabaseSync(dbPathStripe, { readOnly: true });
+  /* PREUVE que l'API Stripe simulée a RÉELLEMENT reçu la demande de résiliation. */
+  const cancelCalls = mockStripeRequests.slice(before).filter((r) => r.method === 'POST' && r.url.includes('/v1/subscriptions/sub_ok_001'));
+  assert.ok(cancelCalls.length >= 1, 'l’API Stripe simulée a reçu la demande de résiliation');
+  assert.ok(cancelCalls[0].body.includes('cancel_at_period_end=true'), 'la demande porte bien cancel_at_period_end=true');
+
+  const db = new DatabaseSync(dbPathApi, { readOnly: true });
   const userGone = db.prepare('SELECT id FROM users WHERE id = ?').get(uid);
   assert.ok(!userGone, 'utilisateur supprimé');
-  const invoiceKept = db.prepare('SELECT * FROM invoices WHERE stripe_invoice_id = ?').get('in_test_001');
+  const invoiceKept = db.prepare('SELECT * FROM invoices WHERE stripe_invoice_id = ?').get('in_sub_ok_001');
   assert.ok(invoiceKept, 'facture CONSERVÉE (obligation légale)');
   assert.strictEqual(invoiceKept.user_id, null, 'facture dissociée du compte supprimé');
-  const subGone = db.prepare('SELECT * FROM subscriptions WHERE stripe_subscription_id = ?').get('sub_fact_001');
+  const subGone = db.prepare('SELECT * FROM subscriptions WHERE stripe_subscription_id = ?').get('sub_ok_001');
   assert.ok(!subGone, 'abonnement supprimé avec le compte (pas de facturation future)');
   const projectsGone = db.prepare('SELECT COUNT(*) AS c FROM projects WHERE user_id = ?').get(uid);
   assert.strictEqual(projectsGone.c, 0, 'projets supprimés');
   db.close();
+});
+
+test('suppression de compte : résiliation Stripe REFUSÉE → 502, compte et abonnement INTACTS, aucune fausse confirmation', async () => {
+  const before = mockStripeRequests.length;
+  const { uid, cookie } = await createUserWithSubscription(PORT_API, dbPathApi, 'refus@example.com', 'sub_refuse_001', 'cus_refuse_001');
+
+  const del = await request(PORT_API, 'DELETE', '/api/auth', { cookie, body: { password: USER.password } });
+  assert.strictEqual(del.status, 502, `suppression bloquée (${del.status})`);
+  assert.strictEqual(del.body.error, 'resiliation-impossible');
+  assert.ok(del.body.message.includes('PAS été supprimé'), 'message compréhensible : le compte est conservé');
+
+  assert.ok(mockStripeRequests.slice(before).some((r) => r.url.includes('/v1/subscriptions/sub_refuse_001')), 'l’API simulée a bien été interrogée');
+
+  const db = new DatabaseSync(dbPathApi, { readOnly: true });
+  const user = db.prepare('SELECT id, email FROM users WHERE id = ?').get(uid);
+  assert.ok(user && user.email === 'refus@example.com', 'compte CONSERVÉ');
+  const sub = db.prepare('SELECT * FROM subscriptions WHERE stripe_subscription_id = ?').get('sub_refuse_001');
+  assert.ok(sub && sub.status === 'active' && sub.cancel_at_period_end === 0, 'abonnement inchangé (aucune fausse résiliation enregistrée)');
+  db.close();
+  /* Le compte reste utilisable après le refus. */
+  const relogin = await request(PORT_API, 'POST', '/api/auth/login', { body: { email: 'refus@example.com', password: USER.password } });
+  assert.strictEqual(relogin.status, 200, 'connexion toujours possible après échec de suppression');
+});
+
+test('suppression de compte : API Stripe INDISPONIBLE → 502, compte conservé', async () => {
+  const { uid, cookie } = await createUserWithSubscription(PORT_API, dbPathApi, 'down@example.com', 'sub_down_001', 'cus_down_001');
+
+  const del = await request(PORT_API, 'DELETE', '/api/auth', { cookie, body: { password: USER.password } });
+  assert.strictEqual(del.status, 502, `suppression bloquée (${del.status})`);
+  assert.strictEqual(del.body.error, 'resiliation-impossible');
+
+  const db = new DatabaseSync(dbPathApi, { readOnly: true });
+  const user = db.prepare('SELECT id FROM users WHERE id = ?').get(uid);
+  assert.ok(user, 'compte CONSERVÉ quand l’API de paiement est injoignable');
+  const sub = db.prepare('SELECT * FROM subscriptions WHERE stripe_subscription_id = ?').get('sub_down_001');
+  assert.ok(sub && sub.status === 'active', 'abonnement inchangé');
+  db.close();
+});
+
+test('suppression de compte : PLUSIEURS abonnements — tous résiliés et confirmés par le mock avant suppression', async () => {
+  const before = mockStripeRequests.length;
+  const { uid, cookie } = await createUserWithSubscription(PORT_API, dbPathApi, 'multi@example.com', 'sub_ok_002', 'cus_multi_001');
+  /* Second abonnement actif pour le même compte (cas de doublon historique). */
+  const sub2 = { id: 'sub_ok_003', customer: 'cus_multi_001', status: 'active', current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, cancel_at_period_end: false, metadata: { diaposUserId: String(uid), planCode: 'premium_annual' } };
+  await sendWebhook(PORT_API, JSON.stringify({ id: 'evt_sub_ok_003', type: 'customer.subscription.updated', data: { object: sub2 } }));
+
+  const del = await request(PORT_API, 'DELETE', '/api/auth', { cookie, body: { password: USER.password } });
+  assert.strictEqual(del.status, 200, JSON.stringify(del.body));
+  const calls = mockStripeRequests.slice(before).filter((r) => r.url.includes('/v1/subscriptions/'));
+  const ids = new Set(calls.map((r) => r.url.split('/v1/subscriptions/')[1].split('?')[0]));
+  assert.ok(ids.has('sub_ok_002') && ids.has('sub_ok_003'), 'CHACUN des abonnements a fait l’objet d’une demande de résiliation');
+
+  const db = new DatabaseSync(dbPathApi, { readOnly: true });
+  assert.ok(!db.prepare('SELECT id FROM users WHERE id = ?').get(uid), 'utilisateur supprimé');
+  db.close();
+});
+
+test('suppression de compte : un seul abonnement refuse → compte conservé même si l’autre est confirmé', async () => {
+  const { uid, cookie } = await createUserWithSubscription(PORT_API, dbPathApi, 'mixte@example.com', 'sub_ok_004', 'cus_mixte_001');
+  const sub2 = { id: 'sub_refuse_002', customer: 'cus_mixte_001', status: 'active', current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, cancel_at_period_end: false, metadata: { diaposUserId: String(uid), planCode: 'premium_quarterly' } };
+  await sendWebhook(PORT_API, JSON.stringify({ id: 'evt_sub_refuse_002', type: 'customer.subscription.updated', data: { object: sub2 } }));
+
+  const del = await request(PORT_API, 'DELETE', '/api/auth', { cookie, body: { password: USER.password } });
+  assert.strictEqual(del.status, 502, 'un seul refus bloque toute la suppression');
+  const db = new DatabaseSync(dbPathApi, { readOnly: true });
+  assert.ok(db.prepare('SELECT id FROM users WHERE id = ?').get(uid), 'compte CONSERVÉ (règle : pas de suppression partielle)');
+  db.close();
+});
+
+test('suppression de compte sans Stripe configuré : résiliation locale légitime, factures conservées', async () => {
+  /* PORT_BASIC n'a pas de Stripe configuré : inscription directe, puis abonnement
+     inséré en base (un abonnement local orphelin d'API de paiement). */
+  const reg = await request(PORT_BASIC, 'POST', '/api/auth/register', { body: { firstName: 'Fac', lastName: 'Ture', email: 'localcancel@example.com', password: USER.password, acceptCgus: true } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.body));
+  const login = await request(PORT_BASIC, 'POST', '/api/auth/login', { body: { email: 'localcancel@example.com', password: USER.password } });
+  const cookie = extractCookie(login.setCookie);
+  assert.ok(cookie, 'cookie de session obtenu');
+  {
+    const dbIns = new DatabaseSync(dbPathBasic);
+    const u = dbIns.prepare('SELECT id FROM users WHERE email = ?').get('localcancel@example.com');
+    const nowIso = new Date().toISOString();
+    dbIns.prepare('INSERT OR REPLACE INTO subscriptions (user_id, plan_code, status, stripe_subscription_id, stripe_customer_id, current_period_end, cancel_at_period_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)')
+      .run(u.id, 'premium_monthly', 'active', 'sub_local_001', 'cus_local_001', new Date(Date.now() + 30 * 86400 * 1000).toISOString(), nowIso, nowIso);
+    const uidLocal = u.id;
+    dbIns.close();
+
+    const del = await request(PORT_BASIC, 'DELETE', '/api/auth', { cookie, body: { password: USER.password } });
+    assert.strictEqual(del.status, 200, JSON.stringify(del.body));
+    assert.strictEqual(del.body.subscriptionCancelled, true);
+    const db = new DatabaseSync(dbPathBasic, { readOnly: true });
+    assert.ok(!db.prepare('SELECT id FROM users WHERE id = ?').get(uidLocal), 'utilisateur supprimé');
+    db.close();
+  }
 });
 
 test('CSRF : une origine étrangère est refusée sur les méthodes mutantes', async () => {

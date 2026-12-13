@@ -2,7 +2,15 @@
 
 Application de présentation type Canva : éditeur 100 % statique (aucun build) **et** plateforme SaaS complète (comptes, essai Premium 7 jours, abonnements Stripe TEST, sauvegarde cloud, assistant IA serveur).
 
-## Diapos en SaaS (V10.6) — lancement complet
+## Diapos en SaaS (V10.7) — fiabilisé et sécurisé
+
+V10.7 corrige les failles critiques de la V10.6 sans refonte graphique ni perte de
+fonctionnalité : liste blanche des fichiers servis (plus aucune exposition du code
+serveur/de la base), webhooks Stripe synchrones (200 seulement après traitement, rejeu
+en cas d'échec), suppression de compte exigeant la confirmation de Stripe, révisions de
+projets + 409 (plus d'écrasement silencieux des versions), CSP sans `unsafe-inline`,
+rappels d'essai fiabilisés. Détails : **[docs/AUDIT-V107.md](docs/AUDIT-V107.md)** et
+**[docs/DROITS-V107.md](docs/DROITS-V107.md)**.
 
 ```bash
 cd server
@@ -29,16 +37,17 @@ L'éditeur historique est inchangé : un pont (`saas-bridge.js`, chargé après 
 
 Sur un hébergement statique (GitHub Pages), le pont reste totalement silencieux : l'éditeur fonctionne exactement comme avant.
 
-### Tests (tous exécutés, résultats dans le rapport V10.6)
+### Tests (tous exécutés, résultats dans le rapport V10.7)
 
 ```bash
-# Serveur : 24 tests (auth, essai, quotas, isolation, webhooks + rejeu, suppression
-# de compte, CSRF, IA, migrations non destructives)
-cd server && node --test test/server.test.js test/migrations.test.js
+# Serveur : 46 tests (auth, essai, quotas, isolation, webhooks synchrones + rejeu,
+# suppression de compte avec API Stripe simulée, CSRF, IA, migrations 1→7 non
+# destructives, exposition des fichiers, traversées, révisions/409, CSP, rappels d'essai)
+cd server && node --test "test/*.test.js"
 
 # Navigateur (Playwright, serveur requis sur :8787 avec base vierge) :
 # tests/e2e-journey.js  — parcours bout-en-bout (18 vérifications)
-# tests/bridge-e2e.js   — pont éditeur ⇄ comptes (19 vérifications)
+# tests/bridge-e2e.js   — pont éditeur ⇄ comptes (21 vérifications)
 
 # Non-régression éditeur : 122 tests (tests/v91-suite.js, v92-suite.js, v10-suite.js)
 ```
@@ -192,5 +201,5 @@ cd server && node --test test/server.test.js test/migrations.test.js
 | `saas-bridge.js` / `saas-bridge.css` | Pont éditeur ⇄ comptes (session, cloud, import, upsell, IA serveur) |
 | `server/` | Serveur Node/Express + SQLite : comptes, essai, Stripe TEST, projets, IA |
 | `site/` | Site public : landing, inscription, connexion, tarifs, compte, pages légales |
-| `docs/` | SAAS.md (déploiement, variables), API.md (contrat), AUDIT-V106.md |
+| `docs/` | SAAS.md (déploiement, variables), API.md (contrat), AUDIT-V107.md (sécurité), DROITS-V107.md (permissions), LEGAL-A-RENSEIGNER.md |
 | `tests/` | Suites de non-régression éditeur + parcours SaaS Playwright |

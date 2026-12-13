@@ -194,14 +194,19 @@ router.delete('/', requireAuth, async (req, res) => {
   }
   const userId = req.user.id;
   let subscriptionCancelled = false;
+  /* V10.7 : la résiliation Stripe doit être CONFIRMÉE avant toute suppression.
+     En cas d'échec (refus Stripe, API indisponible), le compte, l'abonnement et
+     les données sont CONSERVÉS et une erreur compréhensible est renvoyée. */
   try {
     const { cancelSubscriptionsForUser } = require('./billing');
     const results = await cancelSubscriptionsForUser(userId);
     subscriptionCancelled = results.some((r) => r.subscriptionId);
   } catch (err) {
-    console.error('[compte] résiliation avant suppression :', err.message);
-    /* On n'interrompt pas la suppression : l'abonnement local est déjà marqué annulé
-       par cancelSubscriptionsForUser (aucun entitlement Premium conservé). */
+    console.error('[compte] suppression BLOQUÉE : résiliation non confirmée :', err.message);
+    return res.status(502).json({
+      error: 'resiliation-impossible',
+      message: 'Votre abonnement n\'a pas pu être résilié auprès du service de paiement. Votre compte n\'a PAS été supprimé ; réessayez dans quelques instants ou contactez le support.',
+    });
   }
   /* Suppression du compte : sessions, projets et abonnements partent en CASCADE ;
      les factures sont automatiquement dissociées (ON DELETE SET NULL, migration 4). */
@@ -212,7 +217,7 @@ router.delete('/', requireAuth, async (req, res) => {
     ok: true,
     subscriptionCancelled,
     message: 'Compte supprimé. Vos projets et données personnelles ont été effacés ; vos factures sont conservées selon les obligations légales.' +
-      (subscriptionCancelled ? ' Votre abonnement a été résilié : aucune facturation future n\'aura lieu.' : ''),
+      (subscriptionCancelled ? ' Votre abonnement a été résilié auprès du service de paiement : aucune facturation future n\'aura lieu.' : ''),
   });
 });
 

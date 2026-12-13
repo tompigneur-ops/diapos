@@ -19,7 +19,22 @@ Toutes les réponses sont JSON. Codes d'erreur serveur : champ `error` (code mac
 - **413** : document trop volumineux (`trop-volumineux`).
 - **429** : trop de tentatives / limite IA (`trop-de-tentatives`, `limite-atteinte`).
 - **503** : service non configuré — JAMAIS simulé (`stripe-non-configure`, `ia-non-configuree`).
-- **502** : service amont en échec (`stripe-erreur`, `ia-indisponible`, `envoi-impossible`).
+- **502** : service amont en échec (`stripe-erreur`, `ia-indisponible`, `envoi-impossible`,
+  `resiliation-impossible` — suppression de compte bloquée car Stripe n'a pas confirmé la
+  résiliation ; le compte, l'abonnement et les données sont conservés).
+- **409 `conflit-revision`** (V10.7, projets) : la révision envoyée est périmée — réponse
+  `{ error, currentRevision, expectedRevision, message }`. Jamais d'écrasement silencieux.
+
+## Concurrency (projets cloud, V10.7)
+
+- Chaque projet porte une `revision` (entier, commence à 1, incrémentée par le serveur à
+  chaque PUT). `POST` et `GET` renvoient la révision ; `GET /api/projects/:id` ajoute un
+  en-tête `ETag: W/"rev-N"`.
+- `PUT /api/projects/:id` accepte `expectedRevision` (dans le corps JSON) ou l'en-tête
+  `If-Match`. Si la révision distante est plus récente → **409 `conflit-revision`** avec
+  `currentRevision`. Sans révision attendue : accepté (compatibilité anciens clients).
+- Le navigateur (saas-bridge.js) propose alors trois choix : conserver la version locale
+  (créée en copie séparée), récupérer la version cloud, ou créer une copie séparée.
 
 ## Auth (`/api/auth`)
 
@@ -34,9 +49,19 @@ Toutes les réponses sont JSON. Codes d'erreur serveur : champ `error` (code mac
 | `/api/auth/reset` | POST | 200 `{ ok, message }` |
 | `/api/auth/profile` | PATCH | 200 `{ ok, user }` |
 | `/api/auth/password` | POST | 200 `{ ok, message }` (autres sessions déconnectées, nouvelle session posée) |
-| `/api/auth` | DELETE | 200 `{ ok, subscriptionCancelled, message }` — résilie Stripe, conserve les factures |
+| `/api/auth` | DELETE | 200 `{ ok, subscriptionCancelled, message }` — résilie chaque abonnement via Stripe et exige sa CONFIRMATION avant suppression ; 502 `resiliation-impossible` sinon (compte conservé), conserve les factures |
 
 `user` = `{ id, email, firstName, lastName, emailVerified, marketingOptin, createdAt }`.
+
+## Webhook Stripe (`/api/billing/stripe/webhook`)
+
+- Corps brut requis (vérification de signature) ; 400 si signature invalide.
+- **Synchrone (V10.7)** : 200 `{ received: true, processed: true }` UNIQUEMENT après
+  traitement réussi (`processed_at` posé) ; échec de traitement → **500**
+  `{ received: true, processed: false, error: "traitement-echoue" }` (Stripe rejoue,
+  erreur enregistrée dans `process_error`) ; événement déjà traité → 200 avec
+  `duplicate: true` (aucun effet secondaire) ; deux livraisons simultanées du même
+  événement partagent le même traitement (promesse partagée).
 
 ## Facturation (`/api/billing`)
 

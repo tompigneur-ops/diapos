@@ -84,6 +84,8 @@ manquantes et **désactive** les fonctionnalités correspondantes (aucune simula
 | `SMTP_SECURE` | `1` pour TLS direct (port 465) | e-mails |
 | `MAIL_FROM` | Expéditeur des e-mails (ex. `Diapos <no-reply@exemple.fr>`) | e-mails |
 | `MISTRAL_API_KEY` | Clé du proxy IA serveur (Premium uniquement) | assistant IA |
+| `CSP_MODE` | `report` (défaut, Report-Only + journal), `enforce` (appliquée), `off` | — |
+| `STRIPE_API_HOST` / `STRIPE_API_PORT` / `STRIPE_API_PROTOCOL` | Redirection de l'API Stripe (tests uniquement, ex. API simulée locale) | — |
 
 ## 4. Configuration Stripe (mode TEST)
 
@@ -146,27 +148,63 @@ professionnel du droit avant toute mise en production commerciale.
 ## 8. Tests
 
 ```bash
-# Suite serveur + migrations (24 tests : auth, essai, quotas, isolation entre
-# utilisateurs, webhooks signature/idempotence/REJEU, suppression de compte avec
-# factures conservées, CSRF, IA, migrations non destructives)
-cd server && node --test test/server.test.js test/migrations.test.js
+# Suite serveur + migrations + sécurité V10.7 (46 tests) :
+#   test/server.test.js      — auth, essai, quotas, isolation, webhooks (signature /
+#                              idempotence / rejeu / 5xx), suppression de compte avec
+#                              API Stripe SIMULÉE (acceptée, refusée, indisponible,
+#                              abonnements multiples), factures conservées, CSRF, IA
+#   test/migrations.test.js  — base V10.5 migrée 1→7 sans perte de données
+#   test/v107-security.test.js — exposition des fichiers (liste blanche, traversées,
+#                              garde production), webhook SYNCHRONE (5xx + rejeu +
+#                              doublon), révisions/ETag/409, CSP report/enforce,
+#                              rappels d'essai (anti-doublon, anti-concurrence)
+cd server && node --test "test/*.test.js"
 
 # Parcours navigateur (Playwright, serveur requis sur :8787 avec base vierge) :
 #   tests/e2e-journey.js — parcours bout-en-bout (18 vérifications, captures incluses)
-#   tests/bridge-e2e.js  — pont éditeur ⇄ comptes (19 vérifications)
+#   tests/bridge-e2e.js  — pont éditeur ⇄ comptes (21 vérifications)
 
 # Non-régression éditeur : 122 tests (tests/v91-suite.js, v92-suite.js, v10-suite.js)
 ```
 
-## 9. Limites connues (honnêtes)
+## 9. Sécurité (V10.7)
+
+- **Liste blanche des fichiers servis** : seul `/app/` publie 5 fichiers de l'éditeur
+  (`index.html`, `app.js`, `styles.css`, `saas-bridge.js`, `saas-bridge.css`). Le code
+  serveur, la base SQLite, `docs/`, `tests/`, `archives/` et les fichiers cachés ne sont
+  JAMAIS servis (tests `v107-security.test.js`, y compris traversées encodées).
+- **Base SQLite** : par défaut `server/data/diapos.db` (non servie) ; en production,
+  `DB_PATH` DOIT pointer hors du dossier du projet — le serveur REFUSE de démarrer sinon
+  (`NODE_ENV=production`). Les fichiers `.db`, `.db-wal`, `.db-shm` sont refusés sur
+  toutes les routes.
+- **CSP** : `script-src 'self'` (aucun script inline — tous externalisés dans
+  `site/assets/pages/`), `img-src 'self' data: blob:`, `connect-src 'self'
+  https://api.mistral.ai`. Mode `CSP_MODE=report` par défaut (Report-Only + journal des
+  violations via `POST /api/csp-report`), `CSP_MODE=enforce` pour appliquer (vérifié :
+  0 violation, 0 ressource bloquée sur les parcours complets).
+- **Webhooks Stripe** : traitement SYNCHRONE — HTTP 200 uniquement après traitement
+  réussi ; échec → 5xx (Stripe rejoue) ; `processed_at` posé après succès ; erreurs
+  enregistrées (`process_error`) ; anti-concurrence par promesse partagée ; doublons
+  reconnus sans effet secondaire.
+- **Suppression de compte** : chaque abonnement actif est résilié via l'API Stripe et la
+  résiliation doit être CONFIRMÉE par Stripe (`cancel_at_period_end=true` renvoyé) avant
+  toute suppression ; sinon 502 `resiliation-impossible`, compte conservé.
+- **Synchronisation cloud** : chaque projet porte une `revision` ; le serveur renvoie un
+  `ETag` (`W/"rev-N"`) ; une mise à jour avec une révision périmée renvoie **409
+  `conflit-revision`** + `currentRevision` (jamais d'écrasement silencieux). Le client
+  propose : garder la version locale (en copie séparée), récupérer la version cloud, ou
+  créer une copie séparée. Les projets locaux ne sont jamais supprimés automatiquement.
+
+## 10. Limites connues (honnêtes)
 
 - Les e-mails ne partent pas tant que SMTP n'est pas configuré (outbox + console).
 - Le paiement n'est pas actif tant que Stripe n'est pas configuré (503, jamais simulé).
 - Les factures Stripe sont enregistrées localement ; l'export PDF complet des factures
   conformes reste à configurer (Stripe Invoicing).
-- Conflits de sauvegarde cloud : dernier-écrit-gagne (horodatage serveur) ; un contrôle
-  optimiste complet (ETag/If-Match) reste à ajouter.
-- Gating Premium des modèles complets / thèmes exclusifs / export avancé : annoncés dans
-  l'upsell, non encore vérifiés côté serveur (seuls les projets et l'IA le sont).
+- Gating Premium : l'assistant IA et le quota de projets sont contrôlés CÔTÉ SERVEUR.
+  Les modèles complets, thèmes exclusifs et l'export avancé s'exécutent intégralement
+  dans le navigateur : le mécanisme d'upsell côté interface existe (modèles/thèmes
+  marqués `premium: true`), mais AUCUN contenu premium n'existe encore dans l'éditeur —
+  rien n'a été retiré à Free. Voir `docs/DROITS-V107.md` pour l'audit détaillé.
 - Les mots de passe sont hachés avec scrypt (jamais en clair) ; pensez à une politique de
   sauvegarde chiffrée de `DB_PATH` en production.

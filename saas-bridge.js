@@ -83,24 +83,42 @@
     return Boolean(state.ent && state.ent.premium);
   }
 
-  /* Mapping identifiant local → identifiant serveur. */
+  /*
+   * Mapping identifiant local → { id: serveur, rev: révision connue }.
+   * Format V10.6 (chaîne simple) toléré et migré à la lecture.
+   */
   function loadMap() {
     try { return JSON.parse(localStorage.getItem(MAP_KEY) || '{}'); } catch (e) { return {}; }
   }
   function saveMap(map) {
     try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch (e) {}
   }
-  function serverIdFor(localId) {
-    return loadMap()[localId] || null;
+  function entryFor(localId) {
+    var e = loadMap()[localId];
+    if (!e) return null;
+    if (typeof e === 'string') e = { id: e, rev: null }; /* format V10.6 */
+    return e;
   }
-  function setMapping(localId, serverId) {
+  function serverIdFor(localId) {
+    var e = entryFor(localId);
+    return e ? e.id : null;
+  }
+  function revisionFor(localId) {
+    var e = entryFor(localId);
+    return e && e.rev ? e.rev : null;
+  }
+  function setMapping(localId, serverId, rev) {
     var map = loadMap();
-    if (serverId) map[localId] = serverId; else delete map[localId];
+    if (serverId) map[localId] = { id: serverId, rev: rev || null };
+    else delete map[localId];
     saveMap(map);
   }
   function localIdForServer(serverId) {
     var map = loadMap();
-    for (var k in map) if (map[k] === serverId) return k;
+    for (var k in map) {
+      var id = (typeof map[k] === 'string') ? map[k] : map[k].id;
+      if (id === serverId) return k;
+    }
     return null;
   }
 
@@ -121,6 +139,34 @@
     if (state.connected && !state.expired && doc && doc.projectId) scheduleCloudPush();
     return result;
   };
+
+  /* --- Droits Premium : contrôle UI des contenus marqués premium ------
+   * Les modèles/thèmes marqués premium: true dans app.js ne sont applicables
+   * que par un compte dont les ENTITLEMENTS SERVEUR disent premium. La décision
+   * vient du serveur (state.ent) — jamais de l'interface. Aucun modèle/thème
+   * n'est marqué premium à ce jour (V10.7) : le mécanisme est prêt et testé,
+   * il s'activera dès l'ajout de contenus Premium (rien n'est retiré à Free). */
+  function saasPremiumOk() { return !!(state.connected && state.ent && state.ent.premium); }
+  if (typeof applyTemplate === 'function') {
+    var _applyTemplate = applyTemplate;
+    applyTemplate = function (template) {
+      if (template && template.premium && !saasPremiumOk()) {
+        openUpsell('modeles-premium', 'Ce modèle fait partie de la bibliothèque complète, incluse dans Diapos Premium.');
+        return;
+      }
+      return _applyTemplate(template);
+    };
+  }
+  if (typeof applyTheme === 'function') {
+    var _applyTheme = applyTheme;
+    applyTheme = function (theme) {
+      if (theme && theme.premium && !saasPremiumOk()) {
+        openUpsell('themes-exclusifs', 'Ce thème exclusif est inclus dans Diapos Premium.');
+        return;
+      }
+      return _applyTheme(theme);
+    };
+  }
 
   /* --- IA : enveloppe aiChat (Phase 7) -------------------------------- */
 
@@ -209,19 +255,25 @@
     setCloudState('pending');
     try {
       var serverId = serverIdFor(doc.projectId);
+      var localProjectId = doc.projectId;
       var payload = { title: doc.title || 'Sans titre', data: JSON.stringify(doc) };
       var r;
       if (serverId) {
+        /* Contrôle de version optimiste : on transmet la révision connue de cet appareil. */
+        payload.expectedRevision = revisionFor(localProjectId) || undefined;
         r = await api('/api/projects/' + encodeURIComponent(serverId), { method: 'PUT', body: payload });
+        if (r.status === 409) { openConflictModal(localProjectId, serverId, r.data.currentRevision); return; }
         if (r.status === 404) {
           /* Le projet a disparu du serveur (supprimé ailleurs, base restaurée) : on le recrée. */
-          setMapping(doc.projectId, null);
+          setMapping(localProjectId, null);
           r = await api('/api/projects', { method: 'POST', body: payload });
-          if (r.ok && r.data && r.data.id) setMapping(doc.projectId, r.data.id);
+          if (r.ok && r.data && r.data.id) setMapping(localProjectId, r.data.id, r.data.revision || 1);
+        } else if (r.ok && r.data && r.data.revision) {
+          setMapping(localProjectId, serverId, r.data.revision);
         }
       } else {
         r = await api('/api/projects', { method: 'POST', body: payload });
-        if (r.ok && r.data && r.data.id) setMapping(doc.projectId, r.data.id);
+        if (r.ok && r.data && r.data.id) setMapping(localProjectId, r.data.id, r.data.revision || 1);
       }
       if (r.ok) {
         state.cloudUp = true;
@@ -291,9 +343,17 @@
     try { parsed = JSON.parse(p.data); } catch (e) { toast('Ce projet cloud est illisible.'); return; }
     if (!parsed || !Array.isArray(parsed.slides)) { toast('Ce projet cloud est illisible.'); return; }
 
-    /* Un projet cloud déjà mappé localement se rouvre sur sa copie locale. */
+    /* Un projet cloud déjà mappé localement se rouvre sur sa copie locale —
+       mais si le cloud est PLUS RÉCENT que ce que cet appareil connaît, on
+       propose une résolution de conflit au lieu d'écraser quoi que ce soit. */
     var localId = localIdForServer(serverId);
     if (localId && loadProjects().some(function (x) { return x.id === localId; })) {
+      var knownRev = revisionFor(localId);
+      if (p.revision && knownRev && p.revision > knownRev) {
+        openConflictModal(localId, serverId, p.revision);
+        return;
+      }
+      setMapping(localId, serverId, p.revision || knownRev);
       openProjectById(localId);
       closeSaasOverlays();
       return;
@@ -314,10 +374,103 @@
     };
     projectsCache.push(project);
     saveProjects(projectsCache);
-    setMapping(localId, serverId);
+    setMapping(localId, serverId, p.revision || 1);
     openProjectById(localId);
     closeSaasOverlays();
     toast('Projet « ' + project.title + ' » chargé depuis votre compte.');
+  }
+
+  /*
+   * CONFLIT DE VERSION (V10.7) — jamais d'écrasement silencieux.
+   * L'utilisateur choisit : garder la version de cet appareil (écrase le cloud
+   * explicitement), récupérer la version du cloud (remplace la copie locale),
+   * ou créer une copie séparée pour ne rien perdre.
+   */
+  async function openConflictModal(localId, serverId, serverRevision) {
+    var local = loadProjects().find(function (x) { return x.id === localId; });
+    if (!local) return;
+    if (document.getElementById('saas-conflict-modal')) return;
+    clearTimeout(state.pushTimer); /* pas de re-poussée pendant la décision */
+    var modal = document.createElement('div');
+    modal.id = 'saas-conflict-modal';
+    modal.className = 'saas-overlay';
+    modal.innerHTML =
+      '<div class="saas-modal" role="dialog" aria-label="Conflit de version">' +
+      '<div class="saas-modal-head"><h2>Ce projet a été modifié ailleurs</h2>' +
+      '<button type="button" class="saas-close" aria-label="Fermer">×</button></div>' +
+      '<p class="saas-hint">La version dans votre compte (révision ' + esc(serverRevision) + ') n\'est pas la même que la version de cet appareil (projet « ' + esc(local.title || 'Sans titre') + ' »). Aucune version n\'a été écrasée — choisissez :</p>' +
+      '<div class="saas-modal-foot" style="flex-direction:column;align-items:stretch">' +
+      '<button type="button" class="saas-btn primary" id="saas-conflict-keep">Garder la version de cet appareil (remplace celle du cloud)</button>' +
+      '<button type="button" class="saas-btn" id="saas-conflict-cloud">Récupérer la version du cloud (remplace la copie locale)</button>' +
+      '<button type="button" class="saas-btn" id="saas-conflict-copy">Créer une copie séparée pour ne rien perdre</button>' +
+      '</div></div>';
+    document.body.appendChild(modal);
+    modal.querySelector('.saas-close').addEventListener('click', closeSaasOverlays);
+    modal.addEventListener('click', function (ev) { if (ev.target === modal) closeSaasOverlays(); });
+
+    modal.querySelector('#saas-conflict-keep').addEventListener('click', async function () {
+      /* Force l'écrasement du cloud : on récupère la révision distante actuelle, puis on la réutilise. */
+      var g = await api('/api/projects/' + encodeURIComponent(serverId));
+      var currentRev = (g.ok && g.data.project && g.data.project.revision) || serverRevision;
+      var r = await api('/api/projects/' + encodeURIComponent(serverId), {
+        method: 'PUT',
+        body: { title: local.title || 'Sans titre', data: JSON.stringify(local.doc), expectedRevision: currentRev },
+      });
+      closeSaasOverlays();
+      if (r.ok && r.data && r.data.revision) { setMapping(localId, serverId, r.data.revision); setCloudState('synced'); state.quotaBlocked = false; toast('Version de cet appareil enregistrée dans votre compte.'); }
+      else toast(r.message || 'Enregistrement impossible pour le moment.', 6000);
+    });
+
+    modal.querySelector('#saas-conflict-cloud').addEventListener('click', async function () {
+      var g = await api('/api/projects/' + encodeURIComponent(serverId));
+      if (!g.ok) { toast('Impossible de récupérer la version du cloud.'); return; }
+      var cloudDoc;
+      try { cloudDoc = JSON.parse(g.data.project.data); } catch (e) { toast('Version cloud illisible.'); return; }
+      /* La copie locale est mise à jour vers la version du cloud (choix explicite).
+         Une sauvegarde de l'ancienne version reste disponible dans les versions locales de l'éditeur. */
+      if (local.versions && local.versions.push) local.versions.push({ at: Date.now(), doc: JSON.parse(JSON.stringify(local.doc)) });
+      if (local.versions && local.versions.length > 8) local.versions = local.versions.slice(-8);
+      local.doc = cloudDoc;
+      local.title = g.data.project.title || local.title;
+      local.slides = cloudDoc.slides ? cloudDoc.slides.length : local.slides;
+      local.updated = Date.now();
+      saveProjects(projectsCache);
+      setMapping(localId, serverId, g.data.project.revision);
+      closeSaasOverlays();
+      if (doc && doc.projectId === localId) openProjectById(localId);
+      setCloudState('synced');
+      toast('Version du cloud récupérée (l\'ancienne version locale est conservée dans les versions du projet).');
+    });
+
+    modal.querySelector('#saas-conflict-copy').addEventListener('click', async function () {
+      var g = await api('/api/projects/' + encodeURIComponent(serverId));
+      if (!g.ok) { toast('Impossible de récupérer la version du cloud.'); return; }
+      var cloudDoc;
+      try { cloudDoc = JSON.parse(g.data.project.data); } catch (e) { toast('Version cloud illisible.'); return; }
+      /* Le projet local EXISTANT reste tel quel (non mappé : il repartira vers le
+         cloud comme nouveau projet à sa prochaine modification) ; la version cloud
+         devient un projet local distinct, mappé sur le serveur. */
+      var copyId = uid();
+      var copy = {
+        id: copyId,
+        title: (g.data.project.title || 'Sans titre') + ' — version cloud',
+        created: Date.now(),
+        updated: Date.now(),
+        slides: cloudDoc.slides ? cloudDoc.slides.length : 0,
+        favorite: false,
+        folder: local.folder || '',
+        deleted: false,
+        deletedAt: 0,
+        doc: cloudDoc,
+        versions: [],
+      };
+      projectsCache.push(copy);
+      saveProjects(projectsCache);
+      setMapping(copyId, serverId, g.data.project.revision);
+      setMapping(localId, null); /* l'ancien local n'est plus lié à cette entrée cloud */
+      closeSaasOverlays();
+      toast('Copie séparée créée : rien n\'a été perdu.');
+    });
   }
 
   async function deleteServerProject(serverId, title) {
@@ -404,7 +557,7 @@
       /* Vérification que la copie est complète avant de lier. */
       var complete = serverId ? await verifyServerCopy(serverId, item.project) : false;
       if (!complete) { failed++; if (serverId) await api('/api/projects/' + encodeURIComponent(serverId), { method: 'DELETE' }); continue; }
-      setMapping(item.project.id, serverId);
+      setMapping(item.project.id, serverId, (r.data && r.data.revision) || 1);
       imported++;
     }
     await refreshServerList();

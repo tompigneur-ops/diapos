@@ -1,0 +1,11 @@
+.git
+.github
+backups
+archives
+tests
+server/node_modules
+server/data
+diapos-v9.zip
+diapos-v91.zip
+*.md
+!README.md

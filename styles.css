@@ -441,7 +441,6 @@ input[type="search"] {
   background: radial-gradient(circle, rgba(152, 120, 255, .38), transparent 65%);
   filter: blur(6px);
   pointer-events: none;
-  animation: heroGlow 10s ease-in-out infinite alternate;
 }
 .hero-slides {
   position: absolute;
@@ -463,19 +462,16 @@ input[type="search"] {
   background: linear-gradient(150deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .05));
   rotate: 7deg;
   translate: 26px 6px;
-  animation: heroFloat 7s ease-in-out infinite alternate;
 }
 .hero-slide.s2 {
   background: linear-gradient(150deg, rgba(152, 120, 255, .5), rgba(102, 89, 232, .22));
   rotate: -3deg;
   translate: -6px 14px;
-  animation: heroFloat 6s ease-in-out .9s infinite alternate;
 }
 .hero-slide.s3 {
   background: linear-gradient(160deg, #ffffff, #eceafd);
   rotate: 2deg;
   translate: 8px -8px;
-  animation: heroFloat 8s ease-in-out .4s infinite alternate;
 }
 .hero-slide.s3::before {
   content: "";
@@ -498,15 +494,7 @@ input[type="search"] {
   background: #d9d6f2;
   box-shadow: 0 14px 0 -2px #e6e4f6, 0 28px 0 -2px #e6e4f6;
 }
-@keyframes heroGlow {
-  from { transform: translate(0, 0) scale(1); opacity: .75; }
-  to { transform: translate(-70px, 45px) scale(1.22); opacity: 1; }
-}
-@keyframes heroFloat {
-  /* Départ = position statique (aucun transform) : évite le saut pendant le délai d'animation */
-  from { transform: translateY(0); }
-  to { transform: translateY(13px); }
-}
+/* Décor du héro volontairement statique : les fiches et le halo ne bougent plus. */
 
 /* Grilles et cartes */
 

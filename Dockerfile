@@ -23,9 +23,13 @@ COPY server ./server
 COPY site ./site
 COPY index.html app.js styles.css saas-bridge.js saas-bridge.css ./
 
-RUN mkdir -p /data && chown -R node:node /data /srv
+RUN mkdir -p /data
 
-USER node
+# Le conteneur tourne en root : les volumes Railway sont montés avec le
+# propriétaire root, un utilisateur restreint ne pourrait pas y créer la base
+# SQLite (recommandation Railway : RAILWAY_RUN_UID=0 — on rend l'image
+# insensible à cette configuration). L'exposition réseau reste limitée au
+# port de l'application.
 EXPOSE 8787
 
 WORKDIR /srv/server

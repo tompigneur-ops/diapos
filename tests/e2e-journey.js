@@ -83,12 +83,15 @@ function req(method, path, body, cookie) {
   await page.fill('#email', EMAIL);
   await page.fill('#password', PASSWORD);
   await page.click('#submit');
-  await page.waitForURL('**/compte.html', { timeout: 8000 });
+  /* V10.8 : la connexion redirige vers le hub « Mes projets » (/accueil.html). */
+  await page.waitForURL('**/accueil.html', { timeout: 8000 });
   await page.waitForTimeout(1000);
-  check('connexion → espace compte', page.url().endsWith('/compte.html'));
-  await shot(page, '04-compte-free');
+  check('connexion → hub Mes projets', page.url().endsWith('/accueil.html'));
+  await shot(page, '04-accueil-connecte');
 
-  /* 5. Activation de l'essai Premium (sans carte) */
+  /* 5. Activation de l'essai Premium (sans carte) — depuis Mon compte. */
+  await page.goto(BASE + '/compte.html');
+  await page.waitForTimeout(1000);
   await page.waitForSelector('#btn-trial', { state: 'visible', timeout: 8000 }).catch(() => {});
   const trialBoxVisible = await page.locator('#trial-box').isVisible().catch(() => false);
   check('bloc essai proposé', trialBoxVisible);

@@ -27,6 +27,13 @@ diapos/
 │   └── test/                        → 24 tests node --test (serveur + migrations)
 ├── site/                            → Site public (landing, inscription, connexion, tarifs,
 │                                      compte, pages légales, attente de paiement, 404)
+│   └── accueil.html                  → V10.8 : HUB « Mes projets » après connexion —
+│                                      redirection post-login, grille de projets cloud
+│                                      (créer / ouvrir via /app/?projet=<id> / renommer /
+│                                      supprimer), badge formule, déconnexion → /
+│                                      Liens profonds éditeur : /app/?nouveau=1 (vierge),
+│                                      /app/?projet=<id> (ouvre le projet cloud) ;
+│                                      logo de l'éditeur cliquable → /accueil.html (connecté)
 │   └── assets/api.js                → Couche API centralisée navigateur (window.DiaAPI)
 └── tests/                           → Parcours Playwright (e2e-journey.js, bridge-e2e.js)
 ```

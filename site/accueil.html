@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mes projets — Diapos</title>
+  <meta name="description" content="Vos présentations Diapos, au même endroit. Créez, rouvrez et organisez vos projets.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%236659E8'/%3E%3Cpath d='M6 8h12M6 12h8M6 16h10' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/accueil.css">
+</head>
+<body class="dash-body">
+
+<header class="site-nav dash-nav">
+  <div class="wrap">
+    <a class="brand" href="/accueil.html" title="Mes projets Diapos"><span class="logo-dot"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h11"/></svg></span>Diapos</a>
+    <span class="spacer"></span>
+    <nav class="dash-links" aria-label="Navigation principale">
+      <a href="/">Site public</a>
+      <a href="/tarifs.html">Abonnement</a>
+      <a href="/compte.html">Mon compte</a>
+    </nav>
+    <span class="dash-user" id="user-chip" hidden></span>
+    <button class="btn-nav-ghost" id="btn-logout" type="button" hidden>Déconnexion</button>
+  </div>
+</header>
+
+<main class="dash-main">
+  <div class="wrap">
+
+    <section class="dash-head">
+      <div>
+        <h1 id="greeting">Mes projets</h1>
+        <p class="dash-sub" id="dash-status">Chargement…</p>
+      </div>
+      <div class="dash-badges" id="dash-badges" hidden>
+        <span class="badge" id="badge-plan"></span>
+        <span class="badge subtle" id="badge-quota" hidden></span>
+      </div>
+    </section>
+
+    <div class="form-msg" id="msg" role="alert" hidden></div>
+
+    <section class="dash-grid" id="grid" aria-label="Mes présentations">
+      <!-- Carte « nouvelle présentation » injectée par accueil.js -->
+    </section>
+
+    <section class="dash-empty" id="empty" hidden>
+      <h2>Aucune présentation pour l'instant</h2>
+      <p>Créez votre première présentation : elle sera sauvegardée dans votre compte et vous la retrouverez sur tous vos appareils.</p>
+      <a class="btn btn-primary btn-lg" href="/app/?nouveau=1">Créer ma première présentation</a>
+    </section>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <div class="brand">Diapos<span>studio</span></div>
+      <p class="foot-note">Créez de belles présentations, sans effort.</p>
+    </div>
+    <div>
+      <h4>Produit</h4>
+      <a href="/">Découvrir</a>
+      <a href="/tarifs.html">Tarifs</a>
+      <a href="/app/">Éditeur</a>
+    </div>
+    <div>
+      <h4>Compte</h4>
+      <a href="/accueil.html">Mes projets</a>
+      <a href="/compte.html">Mon compte</a>
+    </div>
+    <div>
+      <h4>Légal</h4>
+      <a href="/legal/mentions-legales.html">Mentions légales</a>
+      <a href="/legal/cgu.html">CGU</a>
+      <a href="/legal/confidentialite.html">Confidentialité</a>
+    </div>
+  </div>
+  <div class="wrap foot-legal">
+    <p>Éditeur : À RENSEIGNER · Documents types non validés juridiquement.</p>
+  </div>
+</footer>
+
+<script src="/assets/api.js"></script>
+<script src="/assets/site.js"></script>
+<script src="/assets/pages/accueil.js"></script>
+</body>
+</html>

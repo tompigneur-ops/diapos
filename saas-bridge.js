@@ -207,8 +207,30 @@
       state.ent = r.data.entitlements || null;
       mountUI();
       refreshServerList().then(function () { offerLocalImportIfNeeded(); });
+      handleDeepLink();
     }
     /* Sinon : déconnecté → le pont reste neutre. */
+  }
+
+  /* Lien profond depuis la page d'accueil : /app/?projet=<id serveur>.
+     On attend la fin d'init() de l'éditeur (window.__diaposAppReady) pour ne
+     pas courir contre loadStorage(), puis on ouvre le projet cloud (le pont
+     gère déjà conflits de révision et mapping local). */
+  function handleDeepLink() {
+    var params;
+    try { params = new URLSearchParams(location.search); } catch (e) { return; }
+    var deep = params.get('projet');
+    if (!deep || !/^[a-zA-Z0-9-]{8,64}$/.test(deep)) return;
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries += 1;
+      if (window.__diaposAppReady) {
+        clearInterval(timer);
+        openServerProject(deep);
+      } else if (tries > 70) { /* ~7 s : abandon silencieux, éditeur utilisable. */
+        clearInterval(timer);
+      }
+    }, 100);
   }
 
   function sessionExpired() {
@@ -579,6 +601,19 @@
     if (!actions) return;
     if (document.getElementById('saas-account')) return;
 
+    /* Logo de l'éditeur → retour au hub « Mes projets » (utilisateur connecté
+       uniquement ; sur Pages/hors-ligne le logo reste inchangé). */
+    var brand = document.querySelector('#home-view .brand');
+    if (brand && !brand.dataset.saasHome) {
+      brand.dataset.saasHome = '1';
+      brand.style.cursor = 'pointer';
+      brand.title = 'Mes projets';
+      brand.setAttribute('role', 'link');
+      brand.setAttribute('tabindex', '0');
+      brand.addEventListener('click', function () { location.href = '/accueil.html'; });
+      brand.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); location.href = '/accueil.html'; } });
+    }
+
     var cloudChip = document.createElement('span');
     cloudChip.id = 'saas-cloud-state';
     cloudChip.dataset.state = 'pending';
@@ -624,6 +659,7 @@
     menu.innerHTML =
       '<div class="saas-menu-head"><strong>' + esc(u.firstName + ' ' + (u.lastName || '')) + '</strong>' +
       '<span class="saas-menu-mail">' + esc(u.email || '') + '</span>' + planLabel + '</div>' +
+      '<button type="button" data-act="home">Mes projets (accueil)…</button>' +
       '<button type="button" data-act="cloud">Mes projets cloud…</button>' +
       '<button type="button" data-act="account">Mon compte…</button>' +
       '<button type="button" data-act="logout">Se déconnecter</button>';
@@ -636,6 +672,7 @@
       if (!act) return;
       menu.remove();
       if (act === 'cloud') openCloudPanel();
+      if (act === 'home') location.href = '/accueil.html';
       if (act === 'account') location.href = '/compte.html';
       if (act === 'logout') doLogout();
     });

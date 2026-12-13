@@ -5052,6 +5052,9 @@ function bindEvents() {
 async function init() {
   await loadStorage();
   if (!doc) doc = defaultDoc();
+  /* Lien profond depuis la page d'accueil : /app/?nouveau=1 force un document
+     vierge même si une présentation était restée ouverte sur cet appareil. */
+  if (new URLSearchParams(location.search).get('nouveau') === '1') doc = defaultDoc();
   if (!doc.projectId) doc.projectId = uid();
   history = [snapshot()];
   historyIndex = 0;
@@ -5060,6 +5063,9 @@ async function init() {
   persistProject(false, false);
   goHome('acc');
   checkStorageHealth();
+  /* Marqueur de fin d'initialisation : le pont SaaS attend ce signal pour
+     ouvrir un projet distant (?projet=…) sans course avec loadStorage(). */
+  window.__diaposAppReady = true;
 }
 
 window.addEventListener('beforeunload', () => {

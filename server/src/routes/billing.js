@@ -204,18 +204,19 @@ async function processStripeEvent(event) {
       const s = event.data.object;
       const existing = queries.subByStripeId.get(s.id);
       if (existing) {
-        queries.upsertSubscription.run(existing.user_id, existing.plan_code, 'canceled', s.id, s.customer,
+        queries.upsertSubscription.run(existing.user_id, existing.plan_code, 'canceled', s.id, stripeId(s.customer),
           existing.current_period_start || null, null, 0, now(), now());
       }
       break;
     }
     case 'invoice.payment_failed': {
       const invoice = event.data.object;
-      const subRow = invoice.subscription ? queries.subByStripeId.get(invoice.subscription) : null;
+      const invoiceSubId = stripeId(invoice.subscription);
+      const subRow = invoiceSubId ? queries.subByStripeId.get(invoiceSubId) : null;
       const userId = Number(invoice.metadata?.diaposUserId || subRow?.user_id || 0);
       if (userId) {
         queries.upsertSubscription.run(
-          userId, subRow?.plan_code || 'premium_monthly', 'past_due', invoice.subscription, invoice.customer,
+          userId, subRow?.plan_code || 'premium_monthly', 'past_due', invoiceSubId, stripeId(invoice.customer),
           subRow?.current_period_start || null,
           subRow?.current_period_end || (invoice.period_end ? new Date(invoice.period_end * 1000).toISOString() : null),
           0, now(), now());
@@ -226,7 +227,8 @@ async function processStripeEvent(event) {
     }
     case 'invoice.paid': {
       const invoice = event.data.object;
-      const subRow = invoice.subscription ? queries.subByStripeId.get(invoice.subscription) : null;
+      const paidSubId = stripeId(invoice.subscription);
+      const subRow = paidSubId ? queries.subByStripeId.get(paidSubId) : null;
       if (subRow) {
         queries.insertInvoice.run(subRow.user_id, invoice.id, invoice.amount_total, invoice.currency, invoice.status,
           invoice.hosted_invoice_url || null,
@@ -286,6 +288,15 @@ router.post('/stripe/webhook', express.raw({ type: 'application/json' }), async 
   res.json({ received: true, processed: true });
 });
 
+/* La nouvelle API Stripe (2025-02-24.acacia+) renvoie customer/subscription comme
+   des objets complets (expansion automatique) au lieu d'identifiants. SQLite ne
+   peut lier que des valeurs scalaires : on extrait l'ID de façon sûre partout. */
+function stripeId(v) {
+  if (typeof v === 'string') return v;
+  if (v && typeof v === 'object' && typeof v.id === 'string') return v.id;
+  return null;
+}
+
 async function applySubscription(sub) {
   const userId = +(sub.metadata?.diaposUserId || 0);
   const planCode = sub.metadata?.planCode || 'premium_monthly';
@@ -294,13 +305,18 @@ async function applySubscription(sub) {
     return;
   }
   const status = ['active', 'past_due', 'canceled', 'incomplete', 'trialing', 'incomplete_expired', 'unpaid'].includes(sub.status) ? sub.status : 'active';
+  /* Selon les versions d'API, la période est au niveau de l'abonnement ou de son item. */
+  const item0 = Array.isArray(sub.items?.data) ? sub.items.data[0] : null;
+  const periodStart = sub.current_period_start ?? item0?.current_period_start ?? null;
+  const periodEnd = sub.current_period_end ?? item0?.current_period_end ?? null;
   queries.upsertSubscription.run(
-    userId, planCode, status, sub.id, sub.customer,
-    sub.current_period_start ? new Date(sub.current_period_start * 1000).toISOString() : null,
-    sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString() : null,
+    userId, planCode, status, sub.id, stripeId(sub.customer),
+    periodStart ? new Date(periodStart * 1000).toISOString() : null,
+    periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
     sub.cancel_at_period_end ? 1 : 0, now(), now(),
   );
-  queries.setStripeCustomer.run(sub.customer, now(), userId);
+  const customerId = stripeId(sub.customer);
+  if (customerId) queries.setStripeCustomer.run(customerId, now(), userId);
 }
 
 /* Résiliation programmatique (suppression de compte) : annule à la fin de la période

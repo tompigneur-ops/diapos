@@ -656,27 +656,30 @@
     wrap.className = 'saas-tools';
     wrap.style.display = 'contents';
     var premium = isPremium();
-    var planBtn = document.createElement('button');
-    planBtn.type = 'button';
-    planBtn.className = 'home-tool saas-tool' + (premium ? ' premium' : '');
-    planBtn.textContent = 'Formule : ' + (premium ? 'Premium' + (state.ent && state.ent.source === 'trial' ? ' (essai)' : '') : 'Free');
-    planBtn.title = 'Voir les formules et l\'abonnement';
+    var planLabel = premium ? 'Premium' + (state.ent && state.ent.source === 'trial' ? ' (essai)' : '') : 'Free';
+    var planBtn = saasToolCard('palette', 'Formule : ' + planLabel,
+      premium ? 'Abonnement Premium actif, gérer depuis le portail' : '3 projets actifs, passer à Premium pour plus');
+    planBtn.className += premium ? ' premium' : '';
     planBtn.addEventListener('click', function () { location.href = '/tarifs.html'; });
-    var accountBtn = document.createElement('button');
-    accountBtn.type = 'button';
-    accountBtn.className = 'home-tool saas-tool';
-    accountBtn.textContent = 'Mon compte…';
+    var accountBtn = saasToolCard('user', 'Mon compte…', 'Profil, mot de passe, factures, suppression');
     accountBtn.addEventListener('click', function () { location.href = '/compte.html'; });
-    var cloudBtn = document.createElement('button');
-    cloudBtn.type = 'button';
-    cloudBtn.className = 'home-tool saas-tool';
-    cloudBtn.textContent = 'Mes projets cloud…';
+    var cloudBtn = saasToolCard('cloud', 'Mes projets cloud…', 'Projets sauvegardés sur ton compte');
     cloudBtn.addEventListener('click', function () { if (typeof openEditorView === 'function') openEditorView(); openCloudPanel(); });
     wrap.appendChild(planBtn);
     wrap.appendChild(accountBtn);
     wrap.appendChild(cloudBtn);
     var dangerBtn = row.querySelector('.home-tool.danger');
     row.insertBefore(wrap, dangerBtn || null);
+  }
+
+  function saasToolCard(icon, label, desc) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'home-tool saas-tool';
+    btn.innerHTML =
+      '<span class="tool-ico"><svg class="ico" aria-hidden="true"><use href="#i-' + icon + '"></use></svg></span>' +
+      '<span class="tool-text"><b>' + esc(label) + '</b><span>' + esc(desc || '') + '</span></span>';
+    return btn;
   }
 
   function updateAccountChip(btn) {

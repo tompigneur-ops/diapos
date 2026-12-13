@@ -313,30 +313,46 @@ input[type="search"] {
   background: linear-gradient(90deg, var(--border), transparent);
 }
 
-/* Rangée « Réglages & compte » de l'accueil privé */
+/* Page « Paramètres » de l'accueil privé : cartes réglages + compte */
 .home-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 12px;
 }
 .home-tool {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-radius: 10px;
+  gap: 13px;
+  padding: 14px 16px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
+  text-align: left;
   cursor: pointer;
   transition: border-color .15s, transform .15s, background .15s;
 }
 .home-tool:hover { border-color: var(--accent); transform: translateY(-1px); }
-.home-tool.danger:hover { border-color: #e5484d; color: #e5484d; }
-.saas-tool.premium { border-color: rgba(152, 120, 255, .55); color: var(--accent-2); }
+.home-tool.danger:hover { border-color: var(--danger); }
+.tool-ico {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tool-ico .ico { width: 19px; height: 19px; }
+.tool-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tool-text b { font-size: 14px; font-weight: 700; }
+.tool-text span { font-size: 12.5px; color: var(--muted); }
+.home-tool.danger .tool-ico { background: var(--danger-soft); color: var(--danger); }
+.saas-tool.premium { border-color: rgba(152, 120, 255, .55); }
+.saas-tool.premium .tool-ico { background: rgba(152, 120, 255, .18); color: var(--accent-2); }
 
 .home-cta-row { margin-bottom: 8px; }
 #home-search {

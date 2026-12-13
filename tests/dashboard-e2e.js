@@ -115,12 +115,12 @@ function req(method, path, body, cookie) {
   const brandClickable = await page.$eval('#home-view .brand', (el) => el.dataset.saasHome === '1' && el.style.cursor === 'pointer');
   check('logo éditeur cliquable → accueil privé', brandClickable);
 
-  /* 6bis. Accueil privé : logo → vue accueil + rangée Réglages & compte (entrées SaaS). */
-  await page.evaluate(() => goHome('acc'));
+  /* 6bis. Page Paramètres de l'accueil privé : outils + entrées SaaS. */
+  await page.evaluate(() => goHome('set'));
   await page.waitForSelector('#home-tools .saas-tool', { timeout: 8000 });
   const tools = await page.$$eval('#home-tools .home-tool', (els) => els.map((e) => e.textContent.trim()));
-  check('accueil privé : outils réglages présents', tools.some((t) => t.indexOf('Raccourcis') !== -1), JSON.stringify(tools));
-  check('accueil privé : entrées SaaS (compte + formule + cloud)',
+  check('page Paramètres : outils réglages présents', tools.some((t) => t.indexOf('Raccourcis') !== -1), JSON.stringify(tools));
+  check('page Paramètres : entrées SaaS (compte + formule + cloud)',
     tools.some((t) => t.indexOf('Mon compte') !== -1) &&
     tools.some((t) => t.indexOf('Formule') !== -1) &&
     tools.some((t) => t.indexOf('cloud') !== -1), JSON.stringify(tools));
@@ -128,7 +128,9 @@ function req(method, path, body, cookie) {
   await page.waitForTimeout(200);
   const accAfterLogo = await page.evaluate(() => document.body.dataset.view === 'home' && !document.querySelector('[data-home-section="acc"]').hidden);
   check('logo → accueil privé (vue « Bonjour »)', accAfterLogo);
-  await shot(page, 'accueil-prive-outils');
+  await page.evaluate(() => goHome('set'));
+  await page.waitForTimeout(300);
+  await shot(page, 'page-parametres');
 
   /* 7. Renommage depuis le hub (dialog prompt). */
   await page.goto(BASE + '/accueil.html');

@@ -202,7 +202,8 @@ const RESOLUTIONS = [
     const navIcons = Array.from(document.querySelectorAll('.nav-item')).filter((b) => b.querySelector('svg use')).length;
     return { symbols, railIcons, navIcons };
   });
-  ok('Système d’icônes SVG déployé (sprite + rail + navigation)', icons.symbols >= 25 && icons.railIcons === 5 && icons.navIcons === 5, JSON.stringify(icons));
+  /* V10.9 : 6ᵉ item de navigation « Paramètres » ajouté dans l'accueil privé. */
+  ok('Système d’icônes SVG déployé (sprite + rail + navigation)', icons.symbols >= 25 && icons.railIcons === 5 && icons.navIcons === 6, JSON.stringify(icons));
 
   ok('Aucune erreur JavaScript pendant toute la suite', errors.length === 0, errors.join(' | ').slice(0, 300));
 

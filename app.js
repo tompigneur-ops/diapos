@@ -2898,9 +2898,10 @@ function renderHomeSection(section) {
     renderHomeRecents();
     renderHomeCats('home-cats', homeCategory);
     renderHomeGallery();
-    renderHomeTools();
   } else if (section === 'proj') {
     renderHomeProjects();
+  } else if (section === 'set') {
+    renderHomeTools();
   } else if (section === 'tpl') {
     renderHomeCats('home-tpl-cats', homeCategory);
     renderHomeTplGallery();
@@ -2916,22 +2917,32 @@ function renderHomeTools() {
   if (!row) return;
   row.innerHTML = '';
   const tools = [
-    { label: 'Clé API IA…', action: openAi },
-    { label: 'Raccourcis clavier', action: openHelp },
-    { label: 'Restaurer une version…', action: () => openProjects('versions') },
-    { label: 'Effacer les données locales', action: wipeAllData, danger: true },
+    { icon: 'sparkles', label: 'Assistant IA', desc: 'Clé API Mistral, génération de contenu', action: openAi },
+    { icon: 'help', label: 'Raccourcis clavier', desc: 'Tous les raccourcis de l’éditeur', action: openHelp },
+    { icon: 'undo', label: 'Restaurer une version…', desc: 'Versions enregistrées de tes présentations', action: () => openProjects('versions') },
+    { icon: 'trash', label: 'Effacer les données locales', desc: 'Présentations et réglages de ce navigateur', action: wipeAllData, danger: true },
   ];
   tools.forEach((tool) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'home-tool' + (tool.danger ? ' danger' : '');
-    btn.textContent = tool.label;
-    btn.addEventListener('click', tool.action);
-    row.appendChild(btn);
+    row.appendChild(toolCard(tool));
   });
-  /* Le pont SaaS complète cette rangée (Mon compte, Formule, Cloud) quand
+  /* Le pont SaaS complète cette page (compte, formule, cloud) quand
      l'utilisateur est connecté — événement écouté dans saas-bridge.js. */
   document.dispatchEvent(new CustomEvent('diapos:home-tools'));
+}
+
+function toolCard(tool) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'home-tool tool-card' + (tool.danger ? ' danger' : '');
+  btn.innerHTML =
+    '<span class="tool-ico">' + svgIcon(tool.icon) + '</span>' +
+    '<span class="tool-text"><b>' + escapeHtml(tool.label) + '</b><span>' + escapeHtml(tool.desc || '') + '</span></span>';
+  btn.addEventListener('click', tool.action);
+  return btn;
+}
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function renderHomeRecents() {

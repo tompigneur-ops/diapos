@@ -117,7 +117,9 @@ router.post('/checkout', requireAuth, (req, res) => {
       res.json({ ok: true, url: session.url, sessionId: session.id });
     } catch (err) {
       console.error('[stripe] checkout :', err.message);
-      res.status(502).json({ error: 'stripe-erreur', message: 'La création de la session de paiement a échoué.' });
+      /* Diagnostic : renvoie le motif exact renvoyé par Stripe (aucun secret dans ces champs). */
+      const detail = [err.type, err.code, err.message].filter(Boolean).join(' — ');
+      res.status(502).json({ error: 'stripe-erreur', message: `La création de la session de paiement a échoué. Motif exact : ${detail || 'inconnu'}` });
     }
   })();
 });
